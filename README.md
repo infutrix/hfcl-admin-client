@@ -1,6 +1,6 @@
 # HFCL Admin Client
 
-A web-based administration dashboard for **HFCL** (Himachal Futuristic Communications Ltd.) to manage industrial plant operations, device assignments, and workforce configuration. Built for internal teams to register and monitor plant sites, configure shifts, track assigned devices, and maintain operational records.
+HFCL is a leading global technology company connecting billions of people, devices, and systems. For over 30 years, we have driven business transformations by harnessing the power of connectivity. We design, integrate, and deliver next-gen technology products and solutions. We believe in fostering innovation and collaborating with global partners to deliver accessible data network solutions to everyone.
 
 ---
 
@@ -10,12 +10,11 @@ A web-based administration dashboard for **HFCL** (Himachal Futuristic Communica
 |---|---|
 | Framework | Next.js 16 (App Router) |
 | Language | TypeScript |
-| Styling | Tailwind CSS v4 |
+| Styling | Tailwind CSS v4 | Shadcn |
 | UI Components | shadcn/ui (Radix UI primitives) |
 | Tables | TanStack Table v8 |
 | Validation | Zod v4 |
 | HTTP Client | Axios |
-| Notifications | Sonner |
 | Package Manager | pnpm |
 
 ---
@@ -47,15 +46,13 @@ hfcl-admin-client/
 │       ├── layout.tsx                # Dashboard shell (sidebar + header)
 │       ├── page.tsx                  # / (dashboard home)
 │       └── (administration)/         # Route group — admin modules
-│           └── plant-management/
-│               ├── layout.tsx        # Mounts PlantProvider (shared state)
-│               ├── page.tsx          # /plant-management (list)
-│               ├── add/
-│               │   └── page.tsx      # /plant-management/add
+│           └── [module]/
+│               ├── layout.tsx        # Module-scoped provider
+│               ├── page.tsx          # List / index
+│               ├── add/page.tsx      # Create
 │               └── [id]/
-│                   ├── page.tsx      # /plant-management/[id] (view)
-│                   └── edit/
-│                       └── page.tsx  # /plant-management/[id]/edit
+│                   ├── page.tsx      # Detail view
+│                   └── edit/page.tsx # Edit
 │
 ├── components/
 │   ├── ui/                           # Base UI primitives (shadcn/ui)
@@ -66,11 +63,11 @@ hfcl-admin-client/
 │   │   ├── sheet.tsx
 │   │   ├── table.tsx
 │   │   └── ...
-│   ├── pages/                        # Full page-level components
-│   │   └── plant-management/
-│   │       ├── index.tsx             # List page (table, search, filters)
-│   │       ├── view.tsx              # View page (detail cards)
-│   │       └── edit.tsx              # Add / Edit form page
+│   ├── pages/                        # Full page-level components (per module)
+│   │   └── [module]/
+│   │       ├── index.tsx             # List page
+│   │       ├── view.tsx              # Detail page
+│   │       └── edit.tsx              # Add / Edit form
 │   ├── app-sidebar.tsx               # Main navigation sidebar
 │   ├── site-header.tsx               # Top header bar
 │   ├── nav-main.tsx                  # Primary nav links
@@ -79,11 +76,11 @@ hfcl-admin-client/
 │
 ├── lib/
 │   ├── schema/
-│   │   └── plant.schema.ts           # Zod schemas + all derived types
+│   │   └── [module].schema.ts        # Zod schemas + derived types per module
 │   ├── data/
-│   │   └── plants.ts                 # Dummy plant + device seed data
+│   │   └── [module].ts               # Seed / dummy data
 │   ├── context/
-│   │   └── plant.context.tsx         # PlantProvider + usePlants hook
+│   │   └── [module].context.tsx      # React Context + custom hook
 │   ├── helper/
 │   │   └── axiosInstance.ts          # Axios instance with auth interceptors
 │   ├── routes/
@@ -115,14 +112,14 @@ Route groups use parenthesised folder names so they don't appear in the URL.
 
 ### State Management
 
-Shared state within a module is handled via **React Context**, scoped to the module's layout. For example, `PlantProvider` is mounted in `app/(dashboard)/(administration)/plant-management/layout.tsx`, which means all plant sub-routes share the same in-memory plant list without prop drilling or global state.
+Shared state within a module is handled via **React Context**, scoped to the module's layout. The provider is mounted in the module's `layout.tsx`, so all sub-routes share the same state without prop drilling or global state.
 
 ```
-PlantProvider (layout.tsx)
-├── /plant-management            → usePlants() → plants[]
-├── /plant-management/add        → usePlants() → createPlant()
-├── /plant-management/[id]       → usePlants() → getPlantById(), toggleStatus(), deletePlant()
-└── /plant-management/[id]/edit  → usePlants() → updatePlant()
+ModuleProvider (layout.tsx)
+├── /module            → useModule() → list data
+├── /module/add        → useModule() → create action
+├── /module/[id]       → useModule() → read, toggle, delete
+└── /module/[id]/edit  → useModule() → update action
 ```
 
 ### Schema & Types
@@ -150,20 +147,4 @@ Runtime validation and compile-time types are always in sync.
 - Attaches auth tokens via a request interceptor
 - Handles 401 responses and token refresh via a response interceptor
 
----
 
-## Module: Plant Management
-
-| Route | Component | Description |
-|---|---|---|
-| `/plant-management` | `index.tsx` | Searchable, filterable, paginated table of all plants |
-| `/plant-management/add` | `edit.tsx` | Form to register a new plant |
-| `/plant-management/[id]` | `view.tsx` | Read-only detail view with action bar |
-| `/plant-management/[id]/edit` | `edit.tsx` | Pre-populated edit form |
-
-**Features:**
-- Create, view, and edit plant records (name, location code, shift configuration, assigned devices)
-- Activate / deactivate plants
-- Delete guard — plants with historical records cannot be deleted
-- Auto-generated Plant ID (`PLT-001`, `PLT-002`, …)
-- All data is tagged with the plant's ID for traceability
