@@ -10,7 +10,7 @@ HFCL is a leading global technology company connecting billions of people, devic
 |---|---|
 | Framework | Next.js 16 (App Router) |
 | Language | TypeScript |
-| Styling | Tailwind CSS v4 | Shadcn |
+| Styling | Tailwind CSS v4 |
 | UI Components | shadcn/ui (Radix UI primitives) |
 | Tables | TanStack Table v8 |
 | Validation | Zod v4 |
