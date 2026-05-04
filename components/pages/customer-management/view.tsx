@@ -86,6 +86,8 @@ export function CustomerViewPage({ customerId }: { customerId: string }) {
   }
 
   function handleToggleStatus() {
+    if (!customer) return
+
     updateCustomerMutation.mutate({
       id: customer.id,
       data: {
@@ -100,6 +102,8 @@ export function CustomerViewPage({ customerId }: { customerId: string }) {
   }
 
   function handleDelete() {
+    if (!customer) return
+
     toast.warning(`Delete "${customer.name}"?`, {
       description: "This action cannot be undone.",
       action: {
