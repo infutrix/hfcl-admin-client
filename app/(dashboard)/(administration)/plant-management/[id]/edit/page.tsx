@@ -1,5 +1,10 @@
 import { PlantFormPage } from "@/components/pages/plant-management/edit"
 
-export default function Page() {
-  return <PlantFormPage />
+export default async function Page({
+  params,
+}: {
+  params: Promise<{ id: string }>
+}) {
+  const { id } = await params
+  return <PlantFormPage plantId={id} />
 }

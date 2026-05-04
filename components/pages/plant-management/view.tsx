@@ -1,30 +1,23 @@
 "use client"
 
-import { useParams, useRouter } from "next/navigation"
+import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import Link from "next/link"
 import {
   ArrowLeftIcon,
   PencilIcon,
-  PowerIcon,
-  PowerOffIcon,
   Trash2Icon,
   ChevronRightIcon,
 } from "lucide-react"
 
-import { usePlants } from "@/lib/context/plant.context"
 import type { Plant } from "@/lib/schema/plant.schema"
-import { Badge } from "@/components/ui/badge"
+import { getErrorMessage } from "@/lib/helper/apiClient"
+import { useDeletePlant, usePlant } from "@/lib/hooks/use-plants"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-const SHIFT_LABELS: Record<string, string> = {
-  single: "Single Shift",
-  double: "Double Shift",
-  triple: "Triple Shift",
-}
 
 function formatDate(iso: string): string {
   return new Intl.DateTimeFormat("en-IN", {
@@ -35,17 +28,20 @@ function formatDate(iso: string): string {
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
-export function PlantViewPage() {
-  const params = useParams<{ id: string }>()
+export function PlantViewPage({ plantId }: { plantId: string }) {
   const router = useRouter()
-  const { getPlantById, toggleStatus, deletePlant } = usePlants()
+  const numericPlantId = Number(plantId)
+  const { data: plant, isLoading, isError, error } = usePlant(numericPlantId)
+  const deletePlantMutation = useDeletePlant({
+    onSuccess: () => {
+      router.push("/plant-management")
+    },
+  })
 
-  const plant = getPlantById(params.id)
-
-  if (!plant) {
+  if (!Number.isInteger(numericPlantId) || numericPlantId <= 0) {
     return (
       <div className="flex flex-col items-center justify-center gap-4 py-24">
-        <p className="text-muted-foreground">Plant not found.</p>
+        <p className="text-muted-foreground">Invalid plant ID.</p>
         <Button variant="outline" asChild>
           <Link href="/plant-management">Back to Plant Registry</Link>
         </Button>
@@ -53,32 +49,34 @@ export function PlantViewPage() {
     )
   }
 
-  function handleToggleStatus() {
-    if (!plant) return
-    toggleStatus(plant.id)
-    const next = plant.status === "active" ? "inactive" : "active"
-    toast.success(
-      `${plant.name} has been ${next === "active" ? "activated" : "deactivated"}.`
+  if (isLoading) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-4 py-24">
+        <p className="text-muted-foreground">Loading plant details...</p>
+      </div>
+    )
+  }
+
+  if (isError || !plant) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-4 py-24">
+        <p className="text-muted-foreground">
+          {isError ? getErrorMessage(error, "Plant not found.") : "Plant not found."}
+        </p>
+        <Button variant="outline" asChild>
+          <Link href="/plant-management">Back to Plant Registry</Link>
+        </Button>
+      </div>
     )
   }
 
   function handleDelete() {
     if (!plant) return
-    if (plant.hasHistoricalRecords) {
-      toast.error("Deletion blocked", {
-        description: `${plant.name} has historical records and cannot be deleted.`,
-      })
-      return
-    }
-    toast.warning(`Delete "${plant.name}"?`, {
+    toast.warning(`Delete "${plant.plant_name}"?`, {
       description: "This action cannot be undone.",
       action: {
         label: "Delete",
-        onClick: () => {
-          deletePlant(plant.id)
-          toast.success(`${plant.name} has been deleted.`)
-          router.push("/plant-management")
-        },
+        onClick: () => deletePlantMutation.mutate(plant.id),
       },
       cancel: { label: "Cancel", onClick: () => {} },
     })
@@ -96,7 +94,7 @@ export function PlantViewPage() {
         </Link>
         <ChevronRightIcon className="size-3.5" />
         <span className="text-foreground font-medium truncate max-w-xs">
-          {plant.name}
+          {plant.plant_name}
         </span>
       </nav>
 
@@ -112,12 +110,9 @@ export function PlantViewPage() {
             <ArrowLeftIcon />
           </Button>
           <div>
-            <div className="flex items-center gap-2.5">
-              <h1 className="text-xl font-semibold">{plant.name}</h1>
-              <StatusBadge status={plant.status} />
-            </div>
+            <h1 className="text-xl font-semibold">{plant.plant_name}</h1>
             <p className="text-sm text-muted-foreground font-mono mt-0.5">
-              {plant.id} · {plant.locationCode}
+              {plant.id} · {plant.location}
             </p>
           </div>
         </div>
@@ -125,26 +120,8 @@ export function PlantViewPage() {
         {/* Action bar */}
         <div className="flex items-center gap-2 shrink-0">
           <Button
-            variant="outline"
-            size="sm"
-            onClick={handleToggleStatus}
-          >
-            {plant.status === "active" ? (
-              <>
-                <PowerOffIcon />
-                Deactivate
-              </>
-            ) : (
-              <>
-                <PowerIcon />
-                Activate
-              </>
-            )}
-          </Button>
-          <Button
             variant="destructive"
             size="sm"
-            disabled={plant.hasHistoricalRecords}
             onClick={handleDelete}
           >
             <Trash2Icon />
@@ -169,81 +146,18 @@ export function PlantViewPage() {
           </h2>
           <Separator />
           <div className="grid grid-cols-2 gap-x-6 gap-y-4">
-            <DetailItem label="Plant ID" value={plant.id} mono />
-            <DetailItem label="Location Code" value={plant.locationCode} mono />
-            <DetailItem
-              label="Shift Configuration"
-              value={SHIFT_LABELS[plant.shiftConfiguration]}
-            />
-            <DetailItem
-              label="Historical Records"
-              value={plant.hasHistoricalRecords ? "Yes (protected)" : "No"}
-            />
-            <DetailItem label="Created" value={formatDate(plant.createdAt)} />
-            <DetailItem label="Last Updated" value={formatDate(plant.updatedAt)} />
+            <DetailItem label="Plant ID" value={String(plant.id)} mono />
+            <DetailItem label="Location" value={plant.location} />
+            <DetailItem label="Created" value={formatDate(plant.created_at)} />
+            <DetailItem label="Last Updated" value={formatDate(plant.modified_at)} />
           </div>
-        </div>
-
-        {/* Assigned devices card */}
-        <div className="rounded-2xl border border-border/60 bg-card p-5 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-              Assigned Devices
-            </h2>
-            <Badge variant="secondary">{plant.assignedDevices.length}</Badge>
-          </div>
-          <Separator />
-          {plant.assignedDevices.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No devices assigned.</p>
-          ) : (
-            <div className="space-y-2">
-              {plant.assignedDevices.map((device) => (
-                <div
-                  key={device.id}
-                  className="flex items-center justify-between rounded-lg border border-border/50 bg-muted/30 px-3 py-2.5"
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium truncate">{device.name}</p>
-                    <p className="text-xs text-muted-foreground font-mono">
-                      {device.id}
-                    </p>
-                  </div>
-                  <Badge variant="secondary" className="ml-3 shrink-0 text-xs">
-                    {device.type}
-                  </Badge>
-                </div>
-              ))}
-            </div>
-          )}
         </div>
       </div>
-
-      {plant.hasHistoricalRecords && (
-        <p className="text-xs text-muted-foreground">
-          * This plant has historical records. Deletion is permanently blocked to
-          preserve data integrity.
-        </p>
-      )}
     </div>
   )
 }
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
-
-function StatusBadge({ status }: { status: Plant["status"] }) {
-  return (
-    <Badge
-      variant="outline"
-      className={
-        status === "active"
-          ? "border-green-500/30 bg-green-500/10 text-green-700 dark:text-green-400"
-          : "border-border bg-muted/30 text-muted-foreground"
-      }
-    >
-      {status === "active" ? "Active" : "Inactive"}
-    </Badge>
-  )
-}
 
 function DetailItem({
   label,

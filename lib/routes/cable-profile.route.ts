@@ -1,0 +1,29 @@
+import api from "../helper/axiosInstance"
+import type {
+	CableProfile,
+	CableProfileCreatePayload,
+	CableProfileListItem,
+	CableProfileUpdatePayload,
+} from "../schema/cable-profile.schema"
+
+export default class CableProfileRoute {
+	static async getAll(): Promise<CableProfileListItem[]> {
+		return api.get<CableProfileListItem[]>("/cable-profiles")
+	}
+
+	static async getById(id: number | string): Promise<CableProfile> {
+		return api.get<CableProfile>(`/cable-profiles/${id}`)
+	}
+
+	static async create(data: CableProfileCreatePayload): Promise<CableProfile> {
+		return api.post<CableProfile>("/cable-profiles", data)
+	}
+
+	static async update(id: number | string, data: CableProfileUpdatePayload): Promise<CableProfile> {
+		return api.patch<CableProfile>(`/cable-profiles/${id}`, data)
+	}
+
+	static async delete(id: number | string): Promise<void> {
+		return api.delete<void>(`/cable-profiles/${id}`)
+	}
+}

@@ -1,10 +1,5 @@
-import PlantMangement from '@/components/pages/plant-management'
-import React from 'react'
+import PlantManagement from "@/components/pages/plant-management"
 
-const Page = () => {
-  return (
-    <PlantMangement />
-  )
+export default function Page() {
+  return <PlantManagement />
 }
-
-export default Page

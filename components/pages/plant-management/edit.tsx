@@ -1,42 +1,25 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { useParams, useRouter } from "next/navigation"
+import { useRouter } from "next/navigation"
 import Link from "next/link"
-import { toast } from "sonner"
 import { ArrowLeftIcon, ChevronRightIcon } from "lucide-react"
 
-import type { ShiftConfiguration } from "@/lib/schema/plant.schema"
 import type { PlantFormData } from "@/lib/schema/plant.schema"
+import type { Plant } from "@/lib/schema/plant.schema"
 import { plantFormSchema } from "@/lib/schema/plant.schema"
-import { AVAILABLE_DEVICES } from "@/lib/data/plants"
-import { usePlants } from "@/lib/context/plant.context"
+import { getErrorMessage } from "@/lib/helper/apiClient"
+import { useCreatePlant, usePlant, useUpdatePlant } from "@/lib/hooks/use-plants"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import { Checkbox } from "@/components/ui/checkbox"
 import { Separator } from "@/components/ui/separator"
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const SHIFT_OPTIONS: { value: ShiftConfiguration; label: string }[] = [
-  { value: "single", label: "Single Shift (1 shift / day)" },
-  { value: "double", label: "Double Shift (2 shifts / day)" },
-  { value: "triple", label: "Triple Shift (3 shifts / day)" },
-]
-
 const EMPTY_FORM: PlantFormData = {
-  name: "",
-  locationCode: "",
-  shiftConfiguration: "single",
-  assignedDeviceIds: [],
+  plant_name: "",
+  location: "",
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -45,59 +28,57 @@ const EMPTY_FORM: PlantFormData = {
  * Handles both Add (/plant-management/add) and Edit (/plant-management/[id]/edit).
  * Detects mode from the presence of `params.id`.
  */
-export function PlantFormPage() {
-  const params = useParams<{ id?: string }>()
+export function PlantFormPage({
+  plantId,
+}: {
+  plantId?: string
+  initialData?: Plant | null
+}) {
   const router = useRouter()
-  const { getPlantById, createPlant, updatePlant } = usePlants()
 
-  const plantId = params?.id
-  const plant = plantId ? getPlantById(plantId) : null
-  const isEditing = !!plant
+  const isEditing = !!plantId
+  const numericPlantId = plantId ? Number(plantId) : undefined
+  const hasValidPlantId = Number.isInteger(numericPlantId) && (numericPlantId as number) > 0
+  const {
+    data: plant,
+    isLoading: isPlantLoading,
+    isError: isPlantError,
+    error: plantError,
+  } = usePlant(isEditing ? numericPlantId : undefined)
+
+  const createPlantMutation = useCreatePlant({
+    onSuccess: () => {
+      router.push("/plant-management")
+    },
+  })
+  const updatePlantMutation = useUpdatePlant({
+    onSuccess: (_updated, variables) => {
+      router.push(`/plant-management/${variables.id}`)
+    },
+  })
 
   const [formData, setFormData] = useState<PlantFormData>(EMPTY_FORM)
   const [errors, setErrors] = useState<Partial<Record<keyof PlantFormData, string>>>({})
-  const [isSubmitting, setIsSubmitting] = useState(false)
 
-  // Pre-populate when editing
   useEffect(() => {
-    if (plant) {
-      setFormData({
-        name: plant.name,
-        locationCode: plant.locationCode,
-        shiftConfiguration: plant.shiftConfiguration,
-        assignedDeviceIds: plant.assignedDevices.map((d) => d.id),
-      })
-    } else {
-      setFormData(EMPTY_FORM)
-    }
-    setErrors({})
+    if (!plant) return
+    setFormData({
+      plant_name: plant.plant_name,
+      location: plant.location,
+    })
   }, [plant])
 
   // ── Handlers ────────────────────────────────────────────────────────────────
 
-  function handleDeviceToggle(deviceId: string, checked: boolean) {
-    setFormData((prev) => ({
-      ...prev,
-      assignedDeviceIds: checked
-        ? [...prev.assignedDeviceIds, deviceId]
-        : prev.assignedDeviceIds.filter((id) => id !== deviceId),
-    }))
-    if (errors.assignedDeviceIds) {
-      setErrors((prev) => ({ ...prev, assignedDeviceIds: undefined }))
-    }
-  }
-
   function handleFieldChange(field: keyof PlantFormData, value: string) {
-    const next = field === "locationCode" ? value.toUpperCase() : value
-    setFormData((prev) => ({ ...prev, [field]: next }))
+    setFormData((prev) => ({ ...prev, [field]: value }))
     if (errors[field]) {
       setErrors((prev) => ({ ...prev, [field]: undefined }))
     }
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    setIsSubmitting(true)
 
     const result = plantFormSchema.safeParse(formData)
 
@@ -110,29 +91,43 @@ export function PlantFormPage() {
         }
       }
       setErrors(fieldErrors)
-      setIsSubmitting(false)
       return
     }
 
-    if (isEditing && plantId) {
-      updatePlant(plantId, result.data)
-      toast.success("Plant updated successfully.")
-      router.push(`/plant-management/${plantId}`)
+    if (isEditing && numericPlantId) {
+      updatePlantMutation.mutate({ id: numericPlantId, data: result.data })
     } else {
-      const newPlant = createPlant(result.data)
-      toast.success(`Plant "${newPlant.name}" created with ID ${newPlant.id}.`)
-      router.push("/plant-management")
+      createPlantMutation.mutate(result.data)
     }
-
-    setIsSubmitting(false)
   }
 
   // ── Not found guard (edit mode only) ────────────────────────────────────────
 
-  if (plantId && !plant) {
+  if (isEditing && !hasValidPlantId) {
     return (
       <div className="flex flex-col items-center justify-center gap-4 py-24">
-        <p className="text-muted-foreground">Plant not found.</p>
+        <p className="text-muted-foreground">Invalid plant ID.</p>
+        <Button variant="outline" asChild>
+          <Link href="/plant-management">Back to Plant Registry</Link>
+        </Button>
+      </div>
+    )
+  }
+
+  if (isEditing && isPlantLoading) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-4 py-24">
+        <p className="text-muted-foreground">Loading plant details...</p>
+      </div>
+    )
+  }
+
+  if (isEditing && (isPlantError || !plant)) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-4 py-24">
+        <p className="text-muted-foreground">
+          {isPlantError ? getErrorMessage(plantError, "Plant not found.") : "Plant not found."}
+        </p>
         <Button variant="outline" asChild>
           <Link href="/plant-management">Back to Plant Registry</Link>
         </Button>
@@ -159,7 +154,7 @@ export function PlantFormPage() {
               href={`/plant-management/${plant.id}`}
               className="hover:text-foreground transition-colors truncate max-w-xs"
             >
-              {plant.name}
+              {plant.plant_name}
             </Link>
           </>
         )}
@@ -185,7 +180,7 @@ export function PlantFormPage() {
           </h1>
           <p className="text-sm text-muted-foreground mt-0.5">
             {isEditing
-              ? `Update details for ${plant?.name}`
+              ? `Update details for ${plant?.plant_name}`
               : "Fill in the details to register a new plant."}
           </p>
         </div>
@@ -204,123 +199,43 @@ export function PlantFormPage() {
           <Input
             id="plant-name"
             placeholder="e.g. Solan Manufacturing Unit"
-            value={formData.name}
-            onChange={(e) => handleFieldChange("name", e.target.value)}
-            aria-invalid={!!errors.name}
+            value={formData.plant_name}
+            onChange={(e) => handleFieldChange("plant_name", e.target.value)}
+            aria-invalid={!!errors.plant_name}
           />
-          {errors.name && (
-            <p className="text-xs text-destructive">{errors.name}</p>
+          {errors.plant_name && (
+            <p className="text-xs text-destructive">{errors.plant_name}</p>
           )}
         </div>
 
-        {/* Location Code */}
+        {/* Location */}
         <div className="space-y-1.5">
-          <Label htmlFor="location-code">
-            Location Code <span className="text-destructive">*</span>
+          <Label htmlFor="location">
+            Location <span className="text-destructive">*</span>
           </Label>
           <Input
-            id="location-code"
-            placeholder="e.g. SOL-MFG-01"
-            value={formData.locationCode}
-            onChange={(e) => handleFieldChange("locationCode", e.target.value)}
-            aria-invalid={!!errors.locationCode}
+            id="location"
+            placeholder="e.g. Mumbai"
+            value={formData.location}
+            onChange={(e) => handleFieldChange("location", e.target.value)}
+            aria-invalid={!!errors.location}
           />
-          <p className="text-xs text-muted-foreground">
-            Uppercase letters, numbers, and hyphens only
-          </p>
-          {errors.locationCode && (
-            <p className="text-xs text-destructive">{errors.locationCode}</p>
+          {errors.location && (
+            <p className="text-xs text-destructive">{errors.location}</p>
           )}
-        </div>
-
-        {/* Shift Configuration */}
-        <div className="space-y-1.5">
-          <Label htmlFor="shift-config">
-            Shift Configuration <span className="text-destructive">*</span>
-          </Label>
-          <Select
-            value={formData.shiftConfiguration}
-            onValueChange={(value) =>
-              handleFieldChange("shiftConfiguration", value)
-            }
-          >
-            <SelectTrigger
-              id="shift-config"
-              className="w-full"
-              aria-invalid={!!errors.shiftConfiguration}
-            >
-              <SelectValue placeholder="Select shift configuration" />
-            </SelectTrigger>
-            <SelectContent>
-              {SHIFT_OPTIONS.map((opt) => (
-                <SelectItem key={opt.value} value={opt.value}>
-                  {opt.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {errors.shiftConfiguration && (
-            <p className="text-xs text-destructive">
-              {errors.shiftConfiguration}
-            </p>
-          )}
-        </div>
-
-        <Separator />
-
-        {/* Assigned Devices */}
-        <div className="space-y-3">
-          <div>
-            <Label>
-              Assigned Devices <span className="text-destructive">*</span>
-            </Label>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Select all devices to be monitored at this plant
-            </p>
-          </div>
-          {errors.assignedDeviceIds && (
-            <p className="text-xs text-destructive">
-              {errors.assignedDeviceIds}
-            </p>
-          )}
-          <div className="grid gap-2 sm:grid-cols-2">
-            {AVAILABLE_DEVICES.map((device) => {
-              const isChecked = formData.assignedDeviceIds.includes(device.id)
-              return (
-                <label
-                  key={device.id}
-                  className="flex items-center gap-3 rounded-lg border border-border/50 bg-muted/20 px-3 py-2.5 cursor-pointer hover:bg-muted/40 transition-colors"
-                >
-                  <Checkbox
-                    checked={isChecked}
-                    onCheckedChange={(checked) =>
-                      handleDeviceToggle(device.id, !!checked)
-                    }
-                  />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium leading-tight">
-                      {device.name}
-                    </p>
-                    <p className="text-xs text-muted-foreground font-mono">
-                      {device.id} · {device.type}
-                    </p>
-                  </div>
-                </label>
-              )
-            })}
-          </div>
         </div>
 
         {/* Actions */}
         <Separator />
         <div className="flex items-center gap-3">
-          <Button type="submit" disabled={isSubmitting}>
+          <Button type="submit" disabled={createPlantMutation.isPending || updatePlantMutation.isPending}>
             {isEditing ? "Save Changes" : "Create Plant"}
           </Button>
           <Button
             type="button"
             variant="outline"
             onClick={() => router.back()}
+            disabled={createPlantMutation.isPending || updatePlantMutation.isPending}
           >
             Cancel
           </Button>

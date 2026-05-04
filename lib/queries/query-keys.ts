@@ -1,0 +1,47 @@
+export const plantKeys = {
+  all: ["plants"] as const,
+  list: () => [...plantKeys.all, "list"] as const,
+  detail: (id: number) => [...plantKeys.all, "detail", id] as const,
+}
+
+export const otdrKeys = {
+  all: ["otdr-devices"] as const,
+  list: () => [...otdrKeys.all, "list"] as const,
+  detail: (id: number | string) => [...otdrKeys.all, "detail", id] as const,
+}
+
+export const cableTypeKeys = {
+  all: ["cable-types"] as const,
+  list: () => [...cableTypeKeys.all, "list"] as const,
+  detail: (id: number | string) => [...cableTypeKeys.all, "detail", id] as const,
+}
+
+export const cableProfileKeys = {
+  all: ["cable-profiles"] as const,
+  list: () => [...cableProfileKeys.all, "list"] as const,
+  detail: (id: number | string) => [...cableProfileKeys.all, "detail", id] as const,
+}
+
+export const userKeys = {
+  all: ["users"] as const,
+  list: () => [...userKeys.all, "list"] as const,
+  detail: (id: number | string) => [...userKeys.all, "detail", id] as const,
+}
+
+export const userRoleKeys = {
+  all: ["user-roles"] as const,
+  list: () => [...userRoleKeys.all, "list"] as const,
+}
+
+export const customerKeys = {
+  all: ["customers"] as const,
+  list: () => [...customerKeys.all, "list"] as const,
+  detail: (id: number | string) => [...customerKeys.all, "detail", id] as const,
+}
+
+export const wavelengthKeys = {
+  all: ["wavelengths"] as const,
+  list: () => [...wavelengthKeys.all, "list"] as const,
+  configList: () => [...wavelengthKeys.all, "config-list"] as const,
+  detail: (id: number | string) => [...wavelengthKeys.all, "detail", id] as const,
+}

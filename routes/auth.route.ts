@@ -1,4 +1,4 @@
-import api from "../helper/axiosInstance";
+import api from "@/lib/helper/axiosInstance";
 
 export default class Auth {
   static async studentSignup(data: FormData): Promise<any> {

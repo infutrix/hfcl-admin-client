@@ -13,32 +13,78 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
-import { LayoutDashboardIcon, FactoryIcon, CommandIcon } from "lucide-react"
+import {
+  LayoutDashboardIcon,
+  FactoryIcon,
+  RadioTowerIcon,
+  UsersIcon,
+  Building2Icon,
+  Cable,
+  Boxes,
+  Waves,
+} from "lucide-react"
 import Image from "next/image"
+import type { LoginResponse } from "@/lib/schema/auth.schema"
 
-const data = {
-  user: {
-    name: "shadcn",
-    email: "m@example.com",
-    avatar: "/avatars/shadcn.jpg",
+const navOverview = [
+  {
+    title: "Dashboard",
+    url: "/",
+    icon: <LayoutDashboardIcon />,
   },
-  navOverview: [
-    {
-      title: "Dashboard",
-      url: "/",
-      icon: <LayoutDashboardIcon />,
-    },
-  ],
-  navAdmin: [
-    {
-      title: "Plants",
-      url: "/plant-management",
-      icon: <FactoryIcon />,
-    },
-  ],
-}
+]
 
-export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
+const navAdmin = [
+  {
+    title: "Plants",
+    url: "/plant-management",
+    icon: <FactoryIcon />,
+  },
+  {
+    title: "OTDR Devices",
+    url: "/otdr-management",
+    icon: <RadioTowerIcon />,
+  },
+  {
+    title: "Users",
+    url: "/user-management",
+    icon: <UsersIcon />,
+  },
+  {
+    title: "Customers",
+    url: "/customer-management",
+    icon: <Building2Icon />,
+  },
+  // {
+  //   title: "Cable Profiles",
+  //   url: "/cable-profile-management",
+  //   icon: <CableIcon />,
+  // },
+]
+
+const cableAdmin = [
+  {
+    title: "Cable Types",
+    url: "/cable-types",
+    icon: <Boxes />,
+  },
+  {
+    title: "Wavelength",
+    url: "/wavelenght-management",
+    icon: <Waves />,
+  },
+  {
+    title: "Cable Profile",
+    url: "/cable-profile",
+    icon: <Cable />,
+  },
+
+]
+
+export function AppSidebar({
+  user,
+  ...props
+}: React.ComponentProps<typeof Sidebar> & { user: LoginResponse["user"] | null }) {
   return (
     <Sidebar collapsible="offcanvas" {...props}>
       <SidebarHeader>
@@ -61,12 +107,14 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        <NavMain items={data.navOverview} label="Overview" />
-        <NavMain items={data.navAdmin} label="Administration" />
+        <NavMain items={navOverview} label="Overview" />
+        <NavMain items={navAdmin} label="Administration" />
+        <NavMain items={cableAdmin} label="Cable Management" />
       </SidebarContent>
       <SidebarFooter>
-        <NavUser user={data.user} />
+        {user && <NavUser user={user} />}
       </SidebarFooter>
     </Sidebar>
   )
 }
+

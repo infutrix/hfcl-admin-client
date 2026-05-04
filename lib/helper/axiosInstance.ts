@@ -1,15 +1,23 @@
-import axios from "axios";
-import Auth from "../routes/auth.route";
+import axios, { type AxiosRequestConfig } from "axios";
 
-const api = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_BACKEND_API_URL,
+interface TypedApi {
+  get<T = unknown>(url: string, config?: AxiosRequestConfig): Promise<T>;
+  post<T = unknown>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<T>;
+  put<T = unknown>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<T>;
+  patch<T = unknown>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<T>;
+  delete<T = unknown>(url: string, config?: AxiosRequestConfig): Promise<T>;
+}
+
+const axiosInstance = axios.create({
+  // All requests are proxied through /api/proxy which attaches the Bearer token server-side
+  baseURL: "/api/proxy",
   withCredentials: true,
 });
 
 /**
  * Request interceptor
  */
-api.interceptors.request.use((config) => {
+axiosInstance.interceptors.request.use((config) => {
   config.headers = config.headers ?? {};
   config.headers["Content-Type"] ??= "application/json";
   return config;
@@ -18,35 +26,17 @@ api.interceptors.request.use((config) => {
 /**
  * Response interceptor
  */
-api.interceptors.response.use(
+axiosInstance.interceptors.response.use(
   (response) => response.data,
 
   async (error) => {
-    const originalRequest = error.config;
-    if (
-      error.response?.status === 401 &&
-      error.response?.data?.error === "UNAUTHORIZED" &&
-      originalRequest &&
-      !originalRequest._retry
-    ) {
-      originalRequest._retry = true;
-
-      try {
-        await Auth.refresh();
-        return api(originalRequest);
-      } catch (refreshError) {
-        const currentPath = window.location.pathname + window.location.search;
-        if (currentPath.includes("/batches/payment-summary/")) {
-          window.location.href = `/login?callbackUrl=${encodeURIComponent(currentPath)}`;
-        } else {
-          window.location.href = "/login";
-        }
-        return Promise.reject(refreshError);
-      }
+    if (error.response?.status === 401) {
+      window.location.href = "/login";
     }
-
     return Promise.reject(error.response?.data ?? error);
   }
 );
+
+const api = axiosInstance as unknown as TypedApi;
 
 export default api;
