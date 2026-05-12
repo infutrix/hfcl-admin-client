@@ -19,6 +19,7 @@ export const cableTypeKeys = {
 export const cableProfileKeys = {
   all: ["cable-profiles"] as const,
   list: () => [...cableProfileKeys.all, "list"] as const,
+  profileColors: () => [...cableProfileKeys.all, "profile-colors"] as const,
   detail: (id: number | string) => [...cableProfileKeys.all, "detail", id] as const,
 }
 
@@ -37,6 +38,12 @@ export const customerKeys = {
   all: ["customers"] as const,
   list: () => [...customerKeys.all, "list"] as const,
   detail: (id: number | string) => [...customerKeys.all, "detail", id] as const,
+}
+
+export const batchKeys = {
+  all: ["batches"] as const,
+  list: () => [...batchKeys.all, "list"] as const,
+  detail: (id: number | string) => [...batchKeys.all, "detail", id] as const,
 }
 
 export const wavelengthKeys = {

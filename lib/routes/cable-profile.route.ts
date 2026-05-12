@@ -1,6 +1,7 @@
 import api from "../helper/axiosInstance"
 import type {
 	CableProfile,
+	CableProfileColorsResponse,
 	CableProfileCreatePayload,
 	CableProfileListItem,
 	CableProfileUpdatePayload,
@@ -13,6 +14,10 @@ export default class CableProfileRoute {
 
 	static async getById(id: number | string): Promise<CableProfile> {
 		return api.get<CableProfile>(`/cable-profiles/${id}`)
+	}
+
+	static async getProfileColors(): Promise<CableProfileColorsResponse> {
+		return api.get<CableProfileColorsResponse>("/cable-profiles/profile-colors")
 	}
 
 	static async create(data: CableProfileCreatePayload): Promise<CableProfile> {

@@ -4,16 +4,14 @@ const actorSchema = z.object({
 	id: z.number(),
 })
 
-export const wavelengthConfigBaseSchema = z.object({
+export const wavelengthSchema = z.object({
 	id: z.number(),
+	value: z.number(),
+	wavelength_unit: z.string(),
 	gri: z.union([z.number(), z.string()]),
-	min_attenuation: z.union([z.number(), z.string()]),
-	max_attenuation: z.union([z.number(), z.string()]),
+	min_attenuation: z.union([z.number(), z.string(), z.null()]),
+	max_attenuation: z.union([z.number(), z.string(), z.null()]),
 	unit: z.string(),
-})
-
-export const wavelengthConfigSchema = wavelengthConfigBaseSchema.extend({
-	cable_wavelength_id: z.number().optional(),
 	version: z.number(),
 	status: z.boolean(),
 	created_at: z.string(),
@@ -22,62 +20,43 @@ export const wavelengthConfigSchema = wavelengthConfigBaseSchema.extend({
 	modified_by: actorSchema.optional(),
 })
 
-export const wavelengthSchema = z.object({
-	id: z.number(),
-	value: z.number(),
-	unit: z.string(),
-	status: z.boolean(),
-	created_at: z.string(),
-	updated_at: z.string(),
-	created_by: actorSchema.optional(),
-	modified_by: actorSchema.optional(),
-})
-
-export const wavelengthConfigWithWavelengthSchema = wavelengthConfigSchema.extend({
-	cable_wavelength: wavelengthSchema.nullable(),
-})
-
-export const wavelengthWithConfigsSchema = wavelengthSchema.extend({
-	configs: z.array(wavelengthConfigSchema).optional(),
-})
-
 export const wavelengthListSchema = z.array(wavelengthSchema)
 
-export const wavelengthConfigUpsertInputSchema = z.object({
-	id: z.number(),
+export const createWavelengthSchema = z.object({
+	wavelength: z.number(),
+	wavelength_unit: z.string(),
 	gri: z.number(),
 	minAttenuation: z.number(),
 	maxAttenuation: z.number(),
 	unit: z.string(),
 })
 
-export const createWavelengthWithConfigsSchema = z.object({
-	wavelength: z.number(),
-	wavelength_unit: z.string(),
-	configs: z.array(wavelengthConfigUpsertInputSchema),
-})
-
-export const updateWavelengthWithConfigsSchema = createWavelengthWithConfigsSchema.partial().refine(
-	(data) => data.wavelength !== undefined || data.wavelength_unit !== undefined || data.configs !== undefined,
+export const updateWavelengthSchema = createWavelengthSchema.partial().refine(
+	(data) =>
+		data.wavelength !== undefined ||
+		data.wavelength_unit !== undefined ||
+		data.gri !== undefined ||
+		data.minAttenuation !== undefined ||
+		data.maxAttenuation !== undefined ||
+		data.unit !== undefined,
 	{
 		message: "At least one field must be provided",
 	}
 )
 
-export const createWavelengthWithConfigsResponseSchema = z.object({
-	wavelength: wavelengthSchema,
-	configs: z.array(wavelengthConfigSchema),
-})
-
-export const wavelengthConfigListSchema = z.array(wavelengthConfigWithWavelengthSchema)
+export const createWavelengthResponseSchema = wavelengthSchema
 
 export type Wavelength = z.infer<typeof wavelengthSchema>
-export type WavelengthConfig = z.infer<typeof wavelengthConfigSchema>
-export type WavelengthConfigWithWavelength = z.infer<typeof wavelengthConfigWithWavelengthSchema>
-export type WavelengthWithConfigs = z.infer<typeof wavelengthWithConfigsSchema>
 export type WavelengthList = z.infer<typeof wavelengthListSchema>
-export type WavelengthConfigList = z.infer<typeof wavelengthConfigListSchema>
-export type WavelengthConfigUpsertInput = z.infer<typeof wavelengthConfigUpsertInputSchema>
-export type CreateWavelengthWithConfigsPayload = z.infer<typeof createWavelengthWithConfigsSchema>
-export type UpdateWavelengthWithConfigsPayload = z.infer<typeof updateWavelengthWithConfigsSchema>
-export type CreateWavelengthWithConfigsResponse = z.infer<typeof createWavelengthWithConfigsResponseSchema>
+export type CreateWavelengthPayload = z.infer<typeof createWavelengthSchema>
+export type UpdateWavelengthPayload = z.infer<typeof updateWavelengthSchema>
+export type CreateWavelengthResponse = z.infer<typeof createWavelengthResponseSchema>
+
+// Backward-compatible aliases used by existing UI code.
+export type WavelengthConfig = Wavelength
+export type WavelengthConfigWithWavelength = Wavelength
+export type WavelengthWithConfigs = Wavelength
+export type WavelengthConfigList = WavelengthList
+export type CreateWavelengthWithConfigsPayload = CreateWavelengthPayload
+export type UpdateWavelengthWithConfigsPayload = UpdateWavelengthPayload
+export type CreateWavelengthWithConfigsResponse = CreateWavelengthResponse

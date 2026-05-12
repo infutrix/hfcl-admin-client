@@ -37,7 +37,7 @@ export default function LoginPage() {
           <div className="flex gap-3 pt-2">
             <div className="flex flex-col items-start gap-1 border border-white/20 rounded-lg px-4 py-3 bg-white/8">
               <BarChart2 size={18} className="text-white/80" />
-              <span className="text-xs font-semibold">4 Plants</span>
+              <span className="text-xs font-semibold">3 Plants</span>
             </div>
             <div className="flex flex-col items-start gap-1 border border-white/20 rounded-lg px-4 py-3 bg-white/8">
               <Activity size={18} className="text-white/80" />

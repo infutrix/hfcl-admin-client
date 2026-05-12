@@ -163,10 +163,12 @@ export default function CableProfileManagement() {
   const filteredProfiles = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
     return profiles.filter((profile) => {
+      const attributes = profile.attributes ?? []
       const matchesSearch =
         !q ||
         profile.cable_profile_name.toLowerCase().includes(q) ||
-        profile.attributes.some(
+        (profile.profile_key_value ?? "").toLowerCase().includes(q) ||
+        attributes.some(
           (attribute) =>
             attribute.attribute_name.toLowerCase().includes(q) ||
             (attribute.attribute_colors ?? "").toLowerCase().includes(q)
@@ -228,7 +230,7 @@ export default function CableProfileManagement() {
     {
       id: "attributes",
       header: "Attributes",
-      cell: ({ row }) => <span>{row.original.attributes.length}</span>,
+      cell: ({ row }) => <span>{row.original.attributes?.length ?? 0}</span>,
     },
     {
       accessorKey: "status",

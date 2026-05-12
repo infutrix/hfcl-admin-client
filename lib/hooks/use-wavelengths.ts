@@ -12,9 +12,9 @@ import { getErrorMessage } from "@/lib/helper/apiClient"
 import { wavelengthKeys } from "@/lib/queries/query-keys"
 import WavelengthRoute from "@/lib/routes/wavelength.route"
 import type {
-  CreateWavelengthWithConfigsPayload,
-  CreateWavelengthWithConfigsResponse,
-  UpdateWavelengthWithConfigsPayload,
+  CreateWavelengthPayload,
+  CreateWavelengthResponse,
+  UpdateWavelengthPayload,
   WavelengthConfigWithWavelength,
   Wavelength,
   WavelengthWithConfigs,
@@ -48,19 +48,19 @@ export function useWavelength(id?: number | string): UseQueryResult<WavelengthWi
 }
 
 type CreateWavelengthWithConfigsOptions = UseMutationOptions<
-  CreateWavelengthWithConfigsResponse,
+  CreateWavelengthResponse,
   Error,
-  CreateWavelengthWithConfigsPayload
+  CreateWavelengthPayload
 >
 
 export function useCreateWavelengthWithConfigs(options?: CreateWavelengthWithConfigsOptions) {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (data: CreateWavelengthWithConfigsPayload) =>
+    mutationFn: (data: CreateWavelengthPayload) =>
       WavelengthRoute.createWithConfigs(data),
     onSuccess: async (data, variables, onMutateResult, context) => {
-      toast.success(`Wavelength ${data.wavelength.value} ${data.wavelength.unit} created successfully.`)
+      toast.success(`Wavelength ${data.value} ${data.wavelength_unit} created successfully.`)
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: wavelengthKeys.list() }),
         queryClient.invalidateQueries({ queryKey: wavelengthKeys.configList() }),
@@ -76,11 +76,11 @@ export function useCreateWavelengthWithConfigs(options?: CreateWavelengthWithCon
 
 type UpdateWavelengthWithConfigsVariables = {
   id: number | string
-  data: UpdateWavelengthWithConfigsPayload
+  data: UpdateWavelengthPayload
 }
 
 type UpdateWavelengthWithConfigsOptions = UseMutationOptions<
-  CreateWavelengthWithConfigsResponse,
+  CreateWavelengthResponse,
   Error,
   UpdateWavelengthWithConfigsVariables
 >

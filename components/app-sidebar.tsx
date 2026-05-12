@@ -21,6 +21,7 @@ import {
   Building2Icon,
   Cable,
   Boxes,
+  Layers3,
   Waves,
 } from "lucide-react"
 import Image from "next/image"
@@ -54,6 +55,11 @@ const navAdmin = [
     title: "Customers",
     url: "/customer-management",
     icon: <Building2Icon />,
+  },
+  {
+    title: "Batches",
+    url: "/batches",
+    icon: <Layers3 />,
   },
   // {
   //   title: "Cable Profiles",

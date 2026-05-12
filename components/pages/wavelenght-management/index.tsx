@@ -69,9 +69,8 @@ type WavelengthFormData = z.infer<typeof wavelengthFormSchema>
 
 type WavelengthConfigRow = {
   id: number
-  cable_wavelength_id: number | null
-  wavelength: number | null
-  wavelength_unit: string | null
+  wavelength: number
+  wavelength_unit: string
   gri: string
   min_attenuation: string
   max_attenuation: string
@@ -93,19 +92,17 @@ const EMPTY_FORM: WavelengthFormData = {
   unit: "dB/km",
 }
 
-function toDisplayNumber(value: string | number): string {
+function toDisplayNumber(value: string | number | null): string {
+  if (value === null) return ""
   if (typeof value === "number") return value.toString()
   return value
 }
 
 function normalizeRow(config: WavelengthConfigWithWavelength): WavelengthConfigRow {
-  const cableWavelength = config.cable_wavelength
-
   return {
     id: config.id,
-    cable_wavelength_id: cableWavelength?.id ?? config.cable_wavelength_id ?? null,
-    wavelength: cableWavelength?.value ?? null,
-    wavelength_unit: cableWavelength?.unit ?? null,
+    wavelength: config.value,
+    wavelength_unit: config.wavelength_unit,
     gri: toDisplayNumber(config.gri),
     min_attenuation: toDisplayNumber(config.min_attenuation),
     max_attenuation: toDisplayNumber(config.max_attenuation),
@@ -172,19 +169,14 @@ function WavelengthFormModal({ open, mode, row, onClose }: WavelengthFormModalPr
     const payload = {
       wavelength: result.data.wavelength,
       wavelength_unit: "nm",
-      configs: [
-        {
-          id: isEditing && row ? row.id : 1,
-          gri: result.data.gri,
-          minAttenuation: result.data.minAttenuation,
-          maxAttenuation: result.data.maxAttenuation,
-          unit: result.data.unit,
-        },
-      ],
+      gri: result.data.gri,
+      minAttenuation: result.data.minAttenuation,
+      maxAttenuation: result.data.maxAttenuation,
+      unit: result.data.unit,
     }
 
-    if (isEditing && row && row.cable_wavelength_id !== null) {
-      updateMutation.mutate({ id: row.cable_wavelength_id, data: payload })
+    if (isEditing && row) {
+      updateMutation.mutate({ id: row.id, data: payload })
       return
     }
 
@@ -337,7 +329,7 @@ const WavelengthManagement = () => {
     const q = searchQuery.trim().toLowerCase()
     return rows.filter((row) =>
       !q ||
-      (row.wavelength !== null && String(row.wavelength).includes(q)) ||
+      String(row.wavelength).includes(q) ||
       row.gri.toLowerCase().includes(q) ||
       row.min_attenuation.toLowerCase().includes(q) ||
       row.max_attenuation.toLowerCase().includes(q) ||
@@ -346,8 +338,8 @@ const WavelengthManagement = () => {
   }, [rows, searchQuery])
 
   function confirmDelete() {
-    if (!rowToDelete || rowToDelete.cable_wavelength_id === null) return
-    deleteMutation.mutate(rowToDelete.cable_wavelength_id, {
+    if (!rowToDelete) return
+    deleteMutation.mutate(rowToDelete.id, {
       onSuccess: () => setRowToDelete(null),
     })
   }
@@ -398,7 +390,6 @@ const WavelengthManagement = () => {
           row={row.original}
           onEdit={(nextRow) => setModal({ type: "edit", row: nextRow })}
           onDelete={setRowToDelete}
-          disabled={row.original.cable_wavelength_id === null}
         />
       ),
       enableSorting: false,
@@ -439,7 +430,7 @@ const WavelengthManagement = () => {
 
       {isError && (
         <div className="rounded-2xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
-          {getErrorMessage(error, "Failed to load wavelength configurations.")}
+          {getErrorMessage(error, "Failed to load wavelengths.")}
         </div>
       )}
 
@@ -472,7 +463,7 @@ const WavelengthManagement = () => {
             {isLoading ? (
               <TableRow>
                 <TableCell colSpan={columns.length} className="h-32 text-center text-muted-foreground">
-                  Loading wavelength configurations...
+                  Loading wavelengths...
                 </TableCell>
               </TableRow>
             ) : table.getRowModel().rows.length > 0 ? (
@@ -488,7 +479,7 @@ const WavelengthManagement = () => {
             ) : (
               <TableRow>
                 <TableCell colSpan={columns.length} className="h-32 text-center text-muted-foreground">
-                  No wavelength configurations found.
+                  No wavelengths found.
                 </TableCell>
               </TableRow>
             )}

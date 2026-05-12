@@ -13,6 +13,7 @@ import { cableProfileKeys } from "@/lib/queries/query-keys"
 import CableProfileRoute from "@/lib/routes/cable-profile.route"
 import type {
   CableProfile,
+  CableProfileColorsResponse,
   CableProfileCreatePayload,
   CableProfileListItem,
   CableProfileUpdatePayload,
@@ -34,6 +35,14 @@ export function useCableProfile(id?: number | string): UseQueryResult<CableProfi
     queryFn: () => CableProfileRoute.getById(id as number | string),
     enabled: id !== undefined && id !== null && String(id).length > 0,
     staleTime: 60 * 1000,
+  })
+}
+
+export function useCableProfileColors(): UseQueryResult<CableProfileColorsResponse, Error> {
+  return useQuery({
+    queryKey: cableProfileKeys.profileColors(),
+    queryFn: () => CableProfileRoute.getProfileColors(),
+    staleTime: CABLE_PROFILES_LIST_STALE_TIME,
   })
 }
 
