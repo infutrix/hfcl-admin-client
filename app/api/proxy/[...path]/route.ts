@@ -49,52 +49,60 @@ async function forwardRequest(
   req: NextRequest,
   pathSegments: string[]
 ): Promise<NextResponse> {
-  const cookieStore = await cookies()
-  const token = cookieStore.get("access_token")?.value
+  try {
+    const cookieStore = await cookies()
+    const token = cookieStore.get("access_token")?.value
 
-  const path = pathSegments.join("/")
-  const url = `${BACKEND_URL}/${path}${req.nextUrl.search}`
+    const path = pathSegments.join("/")
+    const url = `${BACKEND_URL}/${path}${req.nextUrl.search}`
 
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-  }
-  if (token) {
-    headers["Authorization"] = `Bearer ${token}`
-  }
-
-  const init: RequestInit = {
-    method: req.method,
-    headers,
-  }
-
-  if (req.method !== "GET" && req.method !== "HEAD") {
-    const body = await req.text()
-    if (body) {
-      init.body = normalizeCableTypePayload(pathSegments, req.method, body)
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
     }
+    if (token) {
+      headers["Authorization"] = `Bearer ${token}`
+    }
+
+    const init: RequestInit = {
+      method: req.method,
+      headers,
+    }
+
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      const body = await req.text()
+      if (body) {
+        init.body = normalizeCableTypePayload(pathSegments, req.method, body)
+      }
+    }
+
+    const backendRes = await fetch(url, init)
+
+    // 204 No Content and 205 Reset Content must not include a body
+    if (backendRes.status === 204 || backendRes.status === 205) {
+      return new NextResponse(null, { status: backendRes.status })
+    }
+
+    if (backendRes.status === 401) {
+      const res = NextResponse.json({ message: "Unauthorized" }, { status: 401 })
+      res.cookies.delete("access_token")
+      return res
+    }
+
+    const responseText = await backendRes.text()
+
+    return new NextResponse(responseText, {
+      status: backendRes.status,
+      headers: {
+        "Content-Type": backendRes.headers.get("Content-Type") ?? "application/json",
+      },
+    })
+  } catch (error) {
+    console.error("Proxy route failure", { pathSegments, method: req.method, error })
+    return NextResponse.json(
+      { message: "Unable to reach backend service right now." },
+      { status: 502 }
+    )
   }
-
-  const backendRes = await fetch(url, init)
-
-  // 204 No Content and 205 Reset Content must not include a body
-  if (backendRes.status === 204 || backendRes.status === 205) {
-    return new NextResponse(null, { status: backendRes.status })
-  }
-  
-  if (backendRes.status === 401) {
-  const res = NextResponse.json({ message: "Unauthorized" }, { status: 401 })
-  res.cookies.delete("access_token")
-  return res
-}
-
-  const responseText = await backendRes.text()
-
-  return new NextResponse(responseText, {
-    status: backendRes.status,
-    headers: {
-      "Content-Type": backendRes.headers.get("Content-Type") ?? "application/json",
-    },
-  })
 }
 
 type RouteContext = { params: Promise<{ path: string[] }> }

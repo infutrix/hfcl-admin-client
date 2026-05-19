@@ -23,7 +23,10 @@ import {
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { EmptyState } from "@/components/ui/empty-state"
+import { ErrorState } from "@/components/ui/error-state"
 import { Input } from "@/components/ui/input"
+import { LoadingState } from "@/components/ui/loading-state"
 import {
   Table,
   TableBody,
@@ -73,7 +76,7 @@ function AttributesCell({ attributes }: { attributes: CableTypeListItem["attribu
 
 const CableTypes = () => {
   const router = useRouter()
-  const { data: cableTypeList = [], isLoading, isError, error } = useCableTypes()
+  const { data: cableTypeList = [], isLoading, isError, error, refetch } = useCableTypes()
   const [searchQuery, setSearchQuery] = useState("")
   const [sorting, setSorting] = useState<SortingState>([])
 
@@ -83,9 +86,9 @@ const CableTypes = () => {
     return cableTypeList.filter((cableType) => {
       if (!q) return true
 
-      const nameMatch = cableType.name.toLowerCase().includes(q)
-      const attributeMatch = (cableType.attributes ?? []).some((attribute) =>
-        attribute.toLowerCase().includes(q)
+      const nameMatch = (cableType?.name ?? "").toLowerCase().includes(q)
+      const attributeMatch = (cableType?.attributes ?? []).some((attribute) =>
+        (attribute ?? "").toLowerCase().includes(q)
       )
 
       return nameMatch || attributeMatch
@@ -124,7 +127,7 @@ const CableTypes = () => {
           <ArrowUpDownIcon className="ml-1 size-3.5 text-muted-foreground" />
         </Button>
       ),
-      cell: ({ row }) => <span className="font-medium">{row.original.name}</span>,
+      cell: ({ row }) => <span className="font-medium">{row.original?.name ?? "-"}</span>,
     },
     {
       id: "attributes",
@@ -149,6 +152,21 @@ const CableTypes = () => {
   const fromRow = totalRows === 0 ? 0 : pageIndex * pageSize + 1
   const toRow = Math.min((pageIndex + 1) * pageSize, totalRows)
 
+  if (isLoading) {
+    return <LoadingState title="Loading cable types" description="Fetching cable type data..." />
+  }
+
+  if (isError) {
+    return (
+      <ErrorState
+        description={getErrorMessage(error, "We couldn't load cable types.")}
+        onRetry={() => {
+          void refetch()
+        }}
+      />
+    )
+  }
+
   function handleAddCable() {
     router.push("/cable-types/add")
   }
@@ -162,16 +180,18 @@ const CableTypes = () => {
             View all cable types and quickly search by name or attributes
           </p>
         </div>
-        <Button onClick={handleAddCable}>
+        {/* <Button onClick={handleAddCable}>
           <PlusIcon />
           Add Cable
-        </Button>
+        </Button> */}
       </div>
 
-      {isError && (
-        <div className="rounded-2xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
-          {getErrorMessage(error, "Failed to load cable types.")}
-        </div>
+      {cableTypeList.length === 0 && (
+        <EmptyState
+          title="No cable types available"
+          description="Create a cable type to get started."
+          action={<Button onClick={handleAddCable}>Add Cable</Button>}
+        />
       )}
 
       <div className="relative w-full max-w-sm">
@@ -200,13 +220,7 @@ const CableTypes = () => {
             ))}
           </TableHeader>
           <TableBody>
-            {isLoading ? (
-              <TableRow>
-                <TableCell colSpan={columns.length} className="h-32 text-center text-muted-foreground">
-                  Loading cable types...
-                </TableCell>
-              </TableRow>
-            ) : table.getRowModel().rows.length > 0 ? (
+            {table.getRowModel().rows.length > 0 ? (
               table.getRowModel().rows.map((row) => (
                 <TableRow key={row.id}>
                   {row.getVisibleCells().map((cell) => (

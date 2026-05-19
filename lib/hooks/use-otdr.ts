@@ -18,7 +18,10 @@ const OTDR_LIST_STALE_TIME = 5 * 60 * 1000
 export function useOtdrDevices(): UseQueryResult<OtdrDevice[], Error> {
   return useQuery({
     queryKey: otdrKeys.list(),
-    queryFn: () => OtdrRoute.getAll(),
+    queryFn: async () => {
+      const data = await OtdrRoute.getAll()
+      return Array.isArray(data) ? data : []
+    },
     staleTime: OTDR_LIST_STALE_TIME,
   })
 }
@@ -26,7 +29,13 @@ export function useOtdrDevices(): UseQueryResult<OtdrDevice[], Error> {
 export function useOtdrDevice(id?: number | string): UseQueryResult<OtdrDevice, Error> {
   return useQuery({
     queryKey: otdrKeys.detail(id ?? ""),
-    queryFn: () => OtdrRoute.getById(id as number | string),
+    queryFn: async () => {
+      const data = await OtdrRoute.getById(id as number | string)
+      if (!data || typeof data !== "object") {
+        throw new Error("OTDR device details are unavailable.")
+      }
+      return data
+    },
     enabled: id !== undefined && id !== null && String(id).length > 0,
     staleTime: 60 * 1000,
   })

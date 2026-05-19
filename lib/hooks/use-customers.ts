@@ -23,7 +23,10 @@ const CUSTOMERS_LIST_STALE_TIME = 5 * 60 * 1000
 export function useCustomers(): UseQueryResult<CustomerListItem[], Error> {
   return useQuery({
     queryKey: customerKeys.list(),
-    queryFn: () => CustomerRoute.getAll(),
+    queryFn: async () => {
+      const data = await CustomerRoute.getAll()
+      return Array.isArray(data) ? data : []
+    },
     staleTime: CUSTOMERS_LIST_STALE_TIME,
   })
 }
@@ -31,7 +34,13 @@ export function useCustomers(): UseQueryResult<CustomerListItem[], Error> {
 export function useCustomer(id?: number | string): UseQueryResult<Customer, Error> {
   return useQuery({
     queryKey: customerKeys.detail(id ?? ""),
-    queryFn: () => CustomerRoute.getById(id as number | string),
+    queryFn: async () => {
+      const data = await CustomerRoute.getById(id as number | string)
+      if (!data || typeof data !== "object") {
+        throw new Error("Customer details are unavailable.")
+      }
+      return data
+    },
     enabled: id !== undefined && id !== null && String(id).length > 0,
     staleTime: 60 * 1000,
   })

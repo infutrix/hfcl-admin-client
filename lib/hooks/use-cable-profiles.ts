@@ -24,7 +24,10 @@ const CABLE_PROFILES_LIST_STALE_TIME = 5 * 60 * 1000
 export function useCableProfiles(): UseQueryResult<CableProfileListItem[], Error> {
   return useQuery({
     queryKey: cableProfileKeys.list(),
-    queryFn: () => CableProfileRoute.getAll(),
+    queryFn: async () => {
+      const data = await CableProfileRoute.getAll()
+      return Array.isArray(data) ? data : []
+    },
     staleTime: CABLE_PROFILES_LIST_STALE_TIME,
   })
 }
@@ -32,7 +35,13 @@ export function useCableProfiles(): UseQueryResult<CableProfileListItem[], Error
 export function useCableProfile(id?: number | string): UseQueryResult<CableProfile, Error> {
   return useQuery({
     queryKey: cableProfileKeys.detail(id ?? ""),
-    queryFn: () => CableProfileRoute.getById(id as number | string),
+    queryFn: async () => {
+      const data = await CableProfileRoute.getById(id as number | string)
+      if (!data || typeof data !== "object") {
+        throw new Error("Cable profile details are unavailable.")
+      }
+      return data
+    },
     enabled: id !== undefined && id !== null && String(id).length > 0,
     staleTime: 60 * 1000,
   })
@@ -41,7 +50,13 @@ export function useCableProfile(id?: number | string): UseQueryResult<CableProfi
 export function useCableProfileColors(): UseQueryResult<CableProfileColorsResponse, Error> {
   return useQuery({
     queryKey: cableProfileKeys.profileColors(),
-    queryFn: () => CableProfileRoute.getProfileColors(),
+    queryFn: async () => {
+      const data = await CableProfileRoute.getProfileColors()
+      if (!data || typeof data !== "object") {
+        throw new Error("Cable profile templates are unavailable.")
+      }
+      return data
+    },
     staleTime: CABLE_PROFILES_LIST_STALE_TIME,
   })
 }

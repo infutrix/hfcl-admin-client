@@ -23,7 +23,10 @@ const CABLE_TYPES_LIST_STALE_TIME = 5 * 60 * 1000
 export function useCableTypes(): UseQueryResult<CableTypeListItem[], Error> {
   return useQuery({
     queryKey: cableTypeKeys.list(),
-    queryFn: () => CableTypeRoute.getAll(),
+    queryFn: async () => {
+      const data = await CableTypeRoute.getAll()
+      return Array.isArray(data) ? data : []
+    },
     staleTime: CABLE_TYPES_LIST_STALE_TIME,
   })
 }
@@ -31,7 +34,13 @@ export function useCableTypes(): UseQueryResult<CableTypeListItem[], Error> {
 export function useCableType(id?: number | string): UseQueryResult<CableType, Error> {
   return useQuery({
     queryKey: cableTypeKeys.detail(id ?? ""),
-    queryFn: () => CableTypeRoute.getById(id as number | string),
+    queryFn: async () => {
+      const data = await CableTypeRoute.getById(id as number | string)
+      if (!data || typeof data !== "object") {
+        throw new Error("Cable type details are unavailable.")
+      }
+      return data
+    },
     enabled: id !== undefined && id !== null && String(id).length > 0,
     staleTime: 60 * 1000,
   })

@@ -38,7 +38,11 @@ async function parseResponseBody(response: Response): Promise<unknown> {
 
   const contentType = response.headers.get("content-type") ?? ""
   if (contentType.includes("application/json")) {
-    return response.json()
+    try {
+      return await response.json()
+    } catch {
+      throw new Error("Malformed JSON received from server")
+    }
   }
 
   const text = await response.text()
@@ -73,12 +77,17 @@ async function request<T>(path: string, config: ApiRequestConfig = {}): Promise<
     requestHeaders.set("Content-Type", "application/json")
   }
 
-  const response = await fetch(buildUrl(path, query), {
-    ...init,
-    headers: requestHeaders,
-    credentials: "include",
-    body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
-  })
+  let response: Response
+  try {
+    response = await fetch(buildUrl(path, query), {
+      ...init,
+      headers: requestHeaders,
+      credentials: "include",
+      body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
+    })
+  } catch {
+    throw new ApiError("Network error. Please check your connection and try again.", 0)
+  }
 
   const payload = await parseResponseBody(response)
 
@@ -97,6 +106,10 @@ async function request<T>(path: string, config: ApiRequestConfig = {}): Promise<
     (payload as { success?: boolean }).success === false
   ) {
     throw new ApiError(getPayloadErrorMessage(payload) ?? "Request failed", response.status, payload)
+  }
+
+  if ((payload === null || payload === undefined) && response.status !== 204 && response.status !== 205) {
+    throw new ApiError("Empty API response", response.status, payload)
   }
 
   return payload as T

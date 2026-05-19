@@ -24,7 +24,10 @@ const USERS_LIST_STALE_TIME = 5 * 60 * 1000
 export function useUsers(): UseQueryResult<ApiUser[], Error> {
   return useQuery({
     queryKey: userKeys.list(),
-    queryFn: () => UserRoute.getAll(),
+    queryFn: async () => {
+      const data = await UserRoute.getAll()
+      return Array.isArray(data) ? data : []
+    },
     staleTime: USERS_LIST_STALE_TIME,
   })
 }
@@ -32,7 +35,13 @@ export function useUsers(): UseQueryResult<ApiUser[], Error> {
 export function useUser(id?: number | string): UseQueryResult<ApiUser, Error> {
   return useQuery({
     queryKey: userKeys.detail(id ?? ""),
-    queryFn: () => UserRoute.getById(id as number | string),
+    queryFn: async () => {
+      const data = await UserRoute.getById(id as number | string)
+      if (!data || typeof data !== "object") {
+        throw new Error("User details are unavailable.")
+      }
+      return data
+    },
     enabled: id !== undefined && id !== null && String(id).length > 0,
     staleTime: 60 * 1000,
   })
@@ -41,7 +50,10 @@ export function useUser(id?: number | string): UseQueryResult<ApiUser, Error> {
 export function useUserRoles(): UseQueryResult<UserRole[], Error> {
   return useQuery({
     queryKey: userRoleKeys.list(),
-    queryFn: () => UserRoleRoute.getAll(),
+    queryFn: async () => {
+      const data = await UserRoleRoute.getAll()
+      return Array.isArray(data) ? data : []
+    },
     staleTime: USERS_LIST_STALE_TIME,
   })
 }

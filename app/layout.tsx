@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
 import { QueryProvider } from "@/components/providers/query-provider";
+import { AppErrorBoundary } from "@/components/providers/app-error-boundary";
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-sans' });
 
@@ -32,7 +33,9 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col font-(family-name:--font-source-sans-3)">
         <QueryProvider>
           <TooltipProvider>
-            {children}
+            <AppErrorBoundary title="The application encountered an unexpected error.">
+              {children}
+            </AppErrorBoundary>
             <Toaster richColors closeButton position="top-right" />
           </TooltipProvider>
         </QueryProvider>

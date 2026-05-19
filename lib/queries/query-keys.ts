@@ -46,6 +46,18 @@ export const batchKeys = {
   detail: (id: number | string) => [...batchKeys.all, "detail", id] as const,
 }
 
+export const batchCableProfileKeys = {
+  all: ["batch-cable-profiles"] as const,
+  list: () => [...batchCableProfileKeys.all, "list"] as const,
+  detail: (id: number | string) => [...batchCableProfileKeys.all, "detail", id] as const,
+}
+
+export const batchFiberTestingKeys = {
+  all: ["batch-fiber-testing"] as const,
+  saved: (batchCableProfileId: number | string) =>
+    [...batchFiberTestingKeys.all, "saved", batchCableProfileId] as const,
+}
+
 export const wavelengthKeys = {
   all: ["wavelengths"] as const,
   list: () => [...wavelengthKeys.all, "list"] as const,

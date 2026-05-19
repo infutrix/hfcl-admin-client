@@ -284,12 +284,14 @@ export function UserViewPage() {
           <Separator />
           <div className="grid grid-cols-2 gap-x-6 gap-y-4">
             <DetailItem label="Email (Primary Login)" value={user.email} />
-            <div className="col-span-2">
+            {user.plant_id && (
+              <div className="col-span-2">
               <DetailItem
                 label="Assigned Plant"
                 value={getPlantName(user.plant_id)}
               />
             </div>
+            )}
           </div>
         </div>
       </div>

@@ -263,6 +263,68 @@ function extractWavelengthConfigs(profile: CableProfile): CableProfileWavelength
   return []
 }
 
+function extractAttributes(profile: CableProfile): CableProfileAttribute[] {
+  const rawProfile = profile as CableProfile & {
+    data?: Record<string, unknown>
+    attributes?: unknown
+    cable_profile_attributes?: unknown
+  }
+
+  const candidates: unknown[] = [
+    rawProfile.attributes,
+    rawProfile.cable_profile_attributes,
+    rawProfile.data?.attributes,
+    rawProfile.data?.cable_profile_attributes,
+  ]
+
+  function looksLikeAttribute(value: unknown): boolean {
+    if (!value || typeof value !== "object") return false
+    const row = value as Record<string, unknown>
+
+    return (
+      "attribute_name" in row ||
+      "attribute_color_count" in row ||
+      "attribute_colors" in row ||
+      "attribute_markings" in row ||
+      "attribute_marking_value" in row
+    )
+  }
+
+  for (const candidate of candidates) {
+    if (Array.isArray(candidate)) {
+      if (candidate.length === 0 || looksLikeAttribute(candidate[0])) {
+        return candidate as CableProfileAttribute[]
+      }
+    }
+
+    if (candidate && typeof candidate === "object") {
+      const values = Object.values(candidate)
+      if (values.length > 0 && values.every((value) => value && typeof value === "object")) {
+        return values as CableProfileAttribute[]
+      }
+    }
+  }
+
+  const containers: Array<Record<string, unknown>> = []
+  if (rawProfile && typeof rawProfile === "object") {
+    containers.push(rawProfile as unknown as Record<string, unknown>)
+  }
+  if (rawProfile.data && typeof rawProfile.data === "object") {
+    containers.push(rawProfile.data)
+  }
+
+  for (const container of containers) {
+    for (const value of Object.values(container)) {
+      if (!Array.isArray(value) || value.length === 0) continue
+      if (looksLikeAttribute(value[0])) {
+        return value as CableProfileAttribute[]
+      }
+    }
+  }
+
+  return []
+}
+
 function toFormState(profile: CableProfile): CableProfileFormState {
   const rawProfile = profile as CableProfile & {
     profile_key_value?: string
@@ -302,12 +364,13 @@ function toFormState(profile: CableProfile): CableProfileFormState {
     ""
 
   const profileWavelengthConfigs = extractWavelengthConfigs(profile)
+  const profileAttributes = extractAttributes(profile)
 
   return {
     cable_profile_name: profile.cable_profile_name,
     profile_key_value: rawProfile.profile_key_value ?? rawProfile.data?.profile_key_value ?? profile.cable_profile_name,
     cable_type_id: String(profileCableTypeId),
-    attributes: profile.attributes.length ? profile.attributes.map(toAttributeInput) : [{ ...EMPTY_ATTRIBUTE }],
+    attributes: profileAttributes.length ? profileAttributes.map(toAttributeInput) : [{ ...EMPTY_ATTRIBUTE }],
     wavelength_configs: profileWavelengthConfigs.length
       ? profileWavelengthConfigs.map(toWavelengthConfigInput)
       : [{ ...EMPTY_WAVELENGTH_CONFIG }],
@@ -408,7 +471,7 @@ function toTemplateAttributesFromProfile(template: CableProfileColor): Attribute
     rows.push({
       attribute_name: "Ribbon",
       attribute_color_count: "0",
-      attribute_colors: `Count: ${template.ribbonCount}, Type: ${template.fiberCount}F`,
+      attribute_colors: `Count: ${template.ribbonCount}`,
       attribute_markings: false,
       attribute_marking_value: "",
     })
@@ -479,6 +542,18 @@ function parseColorEntries(value: string): string[] {
     .split(",")
     .map((entry) => entry.trim())
     .filter(Boolean)
+}
+
+function parseRibbonAttributeMeta(value: string): { count: string } | null {
+  const normalized = value.trim()
+  if (!normalized) return null
+
+  const countMatch = normalized.match(/count\s*:\s*([^,]+)/i)
+  if (!countMatch) return null
+
+  return {
+    count: (countMatch?.[1] ?? "").trim(),
+  }
 }
 
 const attributeInputValidationSchema = z
@@ -1086,6 +1161,8 @@ export function CableProfileFormPage({ profileId }: { profileId?: string }) {
             {formData.attributes.map((attribute, index) => {
               const hasColorCount = parseNumber(attribute.attribute_color_count) > 0
               const showMarkingValue = attribute.attribute_markings
+              const isRibbonAttribute = normalizeTypeName(attribute.attribute_name) === "ribbon"
+              const ribbonMeta = isRibbonAttribute ? parseRibbonAttributeMeta(attribute.attribute_colors) : null
               const detailFieldCount = (hasColorCount ? 1 : 0) + (showMarkingValue ? 1 : 0)
               const countError = getFieldError(`attributes.${index}.attribute_color_count`)
               const colorsError = getFieldError(`attributes.${index}.attribute_colors`)
@@ -1111,7 +1188,14 @@ export function CableProfileFormPage({ profileId }: { profileId?: string }) {
                     ) : (
                       <div className="space-y-1">
                         <p className="text-sm font-medium">{attribute.attribute_name}</p>
-                        {attribute.attribute_colors ? (
+                        {ribbonMeta ? (
+                          <div className="grid grid-cols-1 gap-3 pt-1">
+                            <div className="space-y-1.5">
+                              <Label>Count</Label>
+                              <Input value={ribbonMeta.count} readOnly />
+                            </div>
+                          </div>
+                        ) : attribute.attribute_colors ? (
                           <p className="text-xs text-muted-foreground">{attribute.attribute_colors}</p>
                         ) : null}
                       </div>
@@ -1189,7 +1273,7 @@ export function CableProfileFormPage({ profileId }: { profileId?: string }) {
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Wavelength Configs</h2>
-            <Button type="button" size="sm" variant="outline" onClick={addWavelengthConfig} disabled={!isEditing}>
+            <Button type="button" size="sm" variant="outline" onClick={addWavelengthConfig}>
               <PlusIcon />
               Add Config
             </Button>

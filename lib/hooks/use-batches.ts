@@ -23,7 +23,10 @@ const BATCHES_LIST_STALE_TIME = 5 * 60 * 1000
 export function useBatches(): UseQueryResult<BatchListItem[], Error> {
   return useQuery({
     queryKey: batchKeys.list(),
-    queryFn: () => BatchesRoute.getAll(),
+    queryFn: async () => {
+      const data = await BatchesRoute.getAll()
+      return Array.isArray(data) ? data : []
+    },
     staleTime: BATCHES_LIST_STALE_TIME,
   })
 }
@@ -31,7 +34,13 @@ export function useBatches(): UseQueryResult<BatchListItem[], Error> {
 export function useBatch(id?: number | string): UseQueryResult<Batch, Error> {
   return useQuery({
     queryKey: batchKeys.detail(id ?? ""),
-    queryFn: () => BatchesRoute.getById(id as number | string),
+    queryFn: async () => {
+      const data = await BatchesRoute.getById(id as number | string)
+      if (!data || typeof data !== "object") {
+        throw new Error("Batch details are unavailable.")
+      }
+      return data
+    },
     enabled: id !== undefined && id !== null && String(id).length > 0,
     staleTime: 60 * 1000,
   })

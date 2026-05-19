@@ -33,6 +33,7 @@ import {
 import type { WavelengthConfigWithWavelength } from "@/lib/schema/wavelenght.schema"
 import { getErrorMessage } from "@/lib/helper/apiClient"
 import { Button } from "@/components/ui/button"
+import { ErrorState } from "@/components/ui/error-state"
 import {
   Dialog,
   DialogContent,
@@ -50,6 +51,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { LoadingState } from "@/components/ui/loading-state"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 
 const PAGE_SIZE = 10
@@ -100,15 +102,15 @@ function toDisplayNumber(value: string | number | null): string {
 
 function normalizeRow(config: WavelengthConfigWithWavelength): WavelengthConfigRow {
   return {
-    id: config.id,
-    wavelength: config.value,
-    wavelength_unit: config.wavelength_unit,
-    gri: toDisplayNumber(config.gri),
-    min_attenuation: toDisplayNumber(config.min_attenuation),
-    max_attenuation: toDisplayNumber(config.max_attenuation),
-    unit: config.unit,
-    created_at: config.created_at,
-    updated_at: config.updated_at,
+    id: config?.id ?? 0,
+    wavelength: config?.value ?? 0,
+    wavelength_unit: config?.wavelength_unit ?? "nm",
+    gri: toDisplayNumber(config?.gri ?? null),
+    min_attenuation: toDisplayNumber(config?.min_attenuation ?? null),
+    max_attenuation: toDisplayNumber(config?.max_attenuation ?? null),
+    unit: config?.unit ?? "dB/km",
+    created_at: config?.created_at ?? "",
+    updated_at: config?.updated_at ?? "",
   }
 }
 
@@ -133,6 +135,7 @@ function WavelengthFormModal({ open, mode, row, onClose }: WavelengthFormModalPr
     if (!open) return
 
     if (isEditing && row) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setFormData({
         wavelength: Number(row.wavelength),
         gri: Number(row.gri),
@@ -184,11 +187,11 @@ function WavelengthFormModal({ open, mode, row, onClose }: WavelengthFormModalPr
   }
 
   return (
-    <Dialog open={open} onOpenChange={(isOpen) => { if (!isOpen && !isPending) onClose() }}>
+    <Dialog  open={open} onOpenChange={(isOpen) => { if (!isOpen && !isPending) onClose() }}>
       <DialogContent showCloseButton={false}>
         <DialogHeader>
           <DialogTitle>{isEditing ? "Edit Wavelength Config" : "Add Wavelength Config"}</DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="-mt-2 mb-4">
             {isEditing ? "Update wavelength and attenuation configuration." : "Add a new wavelength with its configuration."}
           </DialogDescription>
         </DialogHeader>
@@ -315,7 +318,7 @@ function RowActions({ row, onEdit, onDelete, disabled = false }: RowActionsProps
 }
 
 const WavelengthManagement = () => {
-  const { data: configs = [], isLoading, isError, error } = useWavelengthConfigs()
+  const { data: configs = [], isLoading, isError, error, refetch } = useWavelengthConfigs()
   const deleteMutation = useDeleteWavelength()
 
   const [modal, setModal] = useState<ModalState>(null)
@@ -413,6 +416,21 @@ const WavelengthManagement = () => {
   const fromRow = totalRows === 0 ? 0 : pageIndex * pageSize + 1
   const toRow = Math.min((pageIndex + 1) * pageSize, totalRows)
 
+  if (isLoading) {
+    return <LoadingState title="Loading wavelengths" description="Fetching wavelength configuration data..." />
+  }
+
+  if (isError) {
+    return (
+      <ErrorState
+        description={getErrorMessage(error, "We couldn't load wavelengths.")}
+        onRetry={() => {
+          void refetch()
+        }}
+      />
+    )
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
@@ -427,12 +445,6 @@ const WavelengthManagement = () => {
           Add Wavelength
         </Button>
       </div>
-
-      {isError && (
-        <div className="rounded-2xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
-          {getErrorMessage(error, "Failed to load wavelengths.")}
-        </div>
-      )}
 
       <div className="relative w-full max-w-sm">
         <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
@@ -460,13 +472,7 @@ const WavelengthManagement = () => {
             ))}
           </TableHeader>
           <TableBody>
-            {isLoading ? (
-              <TableRow>
-                <TableCell colSpan={columns.length} className="h-32 text-center text-muted-foreground">
-                  Loading wavelengths...
-                </TableCell>
-              </TableRow>
-            ) : table.getRowModel().rows.length > 0 ? (
+            {table.getRowModel().rows.length > 0 ? (
               table.getRowModel().rows.map((row) => (
                 <TableRow key={row.id}>
                   {row.getVisibleCells().map((cell) => (

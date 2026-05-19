@@ -23,7 +23,6 @@ import {
   PencilIcon,
   Trash2Icon,
 } from "lucide-react"
-import { Skeleton } from "@/components/ui/skeleton"
 
 import type { Plant, PlantFormData } from "@/lib/schema/plant.schema"
 import { plantFormSchema } from "@/lib/schema/plant.schema"
@@ -35,6 +34,7 @@ import {
   useUpdatePlant,
 } from "@/lib/hooks/use-plants"
 import { Button } from "@/components/ui/button"
+import { ErrorState } from "@/components/ui/error-state"
 import {
   Dialog,
   DialogContent,
@@ -52,6 +52,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { LoadingState } from "@/components/ui/loading-state"
 import { Separator } from "@/components/ui/separator"
 import {
   Table,
@@ -220,6 +221,7 @@ function PlantFormModal({ open, mode, plant, onClose }: PlantFormModalProps) {
 
   useEffect(() => {
     if (open) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setFormData(
         isEditing && plant
           ? { plant_name: plant.plant_name, location: plant.location }
@@ -331,7 +333,7 @@ function PlantFormModal({ open, mode, plant, onClose }: PlantFormModalProps) {
 const PlantManagement = () => {
   const [modal, setModal] = useState<ModalState>(null)
   const [plantToDelete, setPlantToDelete] = useState<Plant | null>(null)
-  const { data: plants = [], isLoading, isError, error } = usePlants()
+  const { data: plants = [], isLoading, isError, error, refetch } = usePlants()
   const deletePlantMutation = useDeletePlant({
     onSuccess: () => setPlantToDelete(null),
   })
@@ -433,6 +435,21 @@ const PlantManagement = () => {
   const fromRow = pageIndex * pageSize + 1
   const toRow = Math.min((pageIndex + 1) * pageSize, totalRows)
 
+  if (isLoading) {
+    return <LoadingState title="Loading plants" description="Fetching plant registry data..." />
+  }
+
+  if (isError) {
+    return (
+      <ErrorState
+        description={getErrorMessage(error, "We couldn't load plants.")}
+        onRetry={() => {
+          void refetch()
+        }}
+      />
+    )
+  }
+
   // ── Render ─────────────────────────────────────────────────────────────────
 
   return (
@@ -451,103 +468,68 @@ const PlantManagement = () => {
         </Button>
       </div>
 
-      {isError && (
-        <div className="rounded-2xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
-          {getErrorMessage(error, "Failed to load plants.")}
-        </div>
-      )}
-
       {/* Toolbar */}
-      {isLoading ? (
-        <div className="flex items-center gap-3">
-          <Skeleton className="h-10 w-48" />
+      <div className="flex items-center gap-3">
+        <div className="relative flex-1 min-w-48 max-w-xs">
+          <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
+          <Input
+            placeholder="Search by name, ID, or location…"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-9"
+          />
         </div>
-      ) : (
-        <div className="flex items-center gap-3">
-          <div className="relative flex-1 min-w-48 max-w-xs">
-            <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
-            <Input
-              placeholder="Search by name, ID, or location…"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9"
-            />
-          </div>
-        </div>
-      )}
+      </div>
 
       {/* Table */}
       <div className="rounded-2xl border border-border/60 overflow-hidden">
-        {isLoading ? (
-          <Table>
-            <TableHeader>
-              <TableRow className="bg-muted/30 hover:bg-muted/30">
-                <TableHead><Skeleton className="h-4 w-16" /></TableHead>
-                <TableHead><Skeleton className="h-4 w-32" /></TableHead>
-                <TableHead><Skeleton className="h-4 w-24" /></TableHead>
-                <TableHead><Skeleton className="h-4 w-8" /></TableHead>
+        <Table>
+          <TableHeader>
+            {table.getHeaderGroups().map((headerGroup) => (
+              <TableRow key={headerGroup.id} className="bg-muted/30 hover:bg-muted/30">
+                {headerGroup.headers.map((header) => (
+                  <TableHead key={header.id}>
+                    {header.isPlaceholder
+                      ? null
+                      : flexRender(
+                          header.column.columnDef.header,
+                          header.getContext()
+                        )}
+                  </TableHead>
+                ))}
               </TableRow>
-            </TableHeader>
-            <TableBody>
-              {[...Array(5)].map((_, i) => (
-                <TableRow key={i}>
-                  <TableCell><Skeleton className="h-4 w-16" /></TableCell>
-                  <TableCell><Skeleton className="h-4 w-32" /></TableCell>
-                  <TableCell><Skeleton className="h-4 w-24" /></TableCell>
-                  <TableCell><Skeleton className="h-4 w-8" /></TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        ) : (
-          <Table>
-            <TableHeader>
-              {table.getHeaderGroups().map((headerGroup) => (
-                <TableRow key={headerGroup.id} className="bg-muted/30 hover:bg-muted/30">
-                  {headerGroup.headers.map((header) => (
-                    <TableHead key={header.id}>
-                      {header.isPlaceholder
-                        ? null
-                        : flexRender(
-                            header.column.columnDef.header,
-                            header.getContext()
-                          )}
-                    </TableHead>
+            ))}
+          </TableHeader>
+          <TableBody>
+            {table.getRowModel().rows.length ? (
+              table.getRowModel().rows.map((row) => (
+                <TableRow key={row.id}>
+                  {row.getVisibleCells().map((cell) => (
+                    <TableCell key={cell.id}>
+                      {flexRender(
+                        cell.column.columnDef.cell,
+                        cell.getContext()
+                      )}
+                    </TableCell>
                   ))}
                 </TableRow>
-              ))}
-            </TableHeader>
-            <TableBody>
-              {table.getRowModel().rows.length ? (
-                table.getRowModel().rows.map((row) => (
-                  <TableRow key={row.id}>
-                    {row.getVisibleCells().map((cell) => (
-                      <TableCell key={cell.id}>
-                        {flexRender(
-                          cell.column.columnDef.cell,
-                          cell.getContext()
-                        )}
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                ))
-              ) : (
-                <TableRow>
-                  <TableCell
-                    colSpan={columns.length}
-                    className="h-32 text-center text-muted-foreground"
-                  >
-                    No plants found.
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        )}
+              ))
+            ) : (
+              <TableRow>
+                <TableCell
+                  colSpan={columns.length}
+                  className="h-32 text-center text-muted-foreground"
+                >
+                  No plants found.
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
       </div>
 
       {/* Pagination */}
-      {!isLoading && totalRows > 0 && (
+      {totalRows > 0 && (
         <div className="flex items-center justify-between text-sm text-muted-foreground">
           <span>
             Showing {fromRow}–{toRow} of {totalRows}{" "}
@@ -621,7 +603,7 @@ const PlantManagement = () => {
             <DialogTitle>Delete Plant</DialogTitle>
             <DialogDescription>
               Are you sure you want to delete{" "}
-              <span className="font-medium text-foreground">"{plantToDelete?.plant_name}"</span>?{" "}
+              <span className="font-medium text-foreground">&quot;{plantToDelete?.plant_name}&quot;</span>?{" "}
               This action cannot be undone.
             </DialogDescription>
           </DialogHeader>

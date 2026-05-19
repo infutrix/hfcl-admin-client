@@ -36,6 +36,7 @@ import {
 import type { CustomerListItem } from "@/lib/schema/customer.schema"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { ErrorState } from "@/components/ui/error-state"
 import {
   Dialog,
   DialogContent,
@@ -52,6 +53,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
+import { LoadingState } from "@/components/ui/loading-state"
 import {
   Table,
   TableBody,
@@ -141,7 +143,7 @@ function RowActions({ customer, onView, onEdit, onToggleStatus, onDelete }: RowA
 const CustomerManagement = () => {
   const router = useRouter()
   const [customerToDelete, setCustomerToDelete] = useState<CustomerListItem | null>(null)
-  const { data: customers = [], isLoading, isError, error } = useCustomers()
+  const { data: customers = [], isLoading, isError, error, refetch } = useCustomers()
   const updateCustomerMutation = useUpdateCustomer()
   const deleteCustomerMutation = useDeleteCustomer({
     onSuccess: () => setCustomerToDelete(null),
@@ -155,11 +157,11 @@ const CustomerManagement = () => {
     return customers.filter((customer) => {
       const matchesSearch =
         !q ||
-        customer.name.toLowerCase().includes(q) ||
-        customer.phone.toLowerCase().includes(q) ||
-        customer.email.toLowerCase().includes(q) ||
-        customer.company_name.toLowerCase().includes(q) ||
-        customer.address.toLowerCase().includes(q)
+        (customer?.name ?? "").toLowerCase().includes(q) ||
+        (customer?.phone ?? "").toLowerCase().includes(q) ||
+        (customer?.email ?? "").toLowerCase().includes(q) ||
+        (customer?.company_name ?? "").toLowerCase().includes(q) ||
+        (customer?.address ?? "").toLowerCase().includes(q)
 
       const matchesStatus =
         statusFilter === "all" || (statusFilter === "active" ? customer.status : !customer.status)
@@ -300,6 +302,21 @@ const CustomerManagement = () => {
   const fromRow = pageIndex * pageSize + 1
   const toRow = Math.min((pageIndex + 1) * pageSize, totalRows)
 
+  if (isLoading) {
+    return <LoadingState title="Loading customers" description="Fetching customer registry data..." />
+  }
+
+  if (isError) {
+    return (
+      <ErrorState
+        description={getErrorMessage(error, "We couldn't load customers.")}
+        onRetry={() => {
+          void refetch()
+        }}
+      />
+    )
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
@@ -313,12 +330,6 @@ const CustomerManagement = () => {
           <PlusIcon />Add Customer
         </Button>
       </div>
-
-      {isError && (
-        <div className="rounded-2xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
-          {getErrorMessage(error, "Failed to load customers.")}
-        </div>
-      )}
 
       <div className="grid grid-cols-3 gap-4">
         <SummaryCard label="Total Customers" value={customers.length} />
@@ -376,13 +387,7 @@ const CustomerManagement = () => {
             ))}
           </TableHeader>
           <TableBody>
-            {isLoading ? (
-              <TableRow>
-                <TableCell colSpan={columns.length} className="h-32 text-center text-muted-foreground">
-                  Loading customers...
-                </TableCell>
-              </TableRow>
-            ) : table.getRowModel().rows.length ? (
+            {table.getRowModel().rows.length ? (
               table.getRowModel().rows.map((row) => (
                 <TableRow key={row.id}>
                   {row.getVisibleCells().map((cell) => (

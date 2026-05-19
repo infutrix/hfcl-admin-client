@@ -21,6 +21,10 @@ import {
 } from "@/lib/hooks/use-cable-profiles"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { ErrorState } from "@/components/ui/error-state"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { LoadingState } from "@/components/ui/loading-state"
 import { Separator } from "@/components/ui/separator"
 
 function formatDate(iso?: string): string {
@@ -63,9 +67,21 @@ function DetailItem({
   )
 }
 
+function parseRibbonAttributeMeta(value?: string | null): { count: string } | null {
+  const normalized = (value ?? "").trim()
+  if (!normalized) return null
+
+  const countMatch = normalized.match(/count\s*:\s*([^,]+)/i)
+  if (!countMatch) return null
+
+  return {
+    count: (countMatch?.[1] ?? "").trim(),
+  }
+}
+
 export function CableProfileViewPage({ profileId }: { profileId: string }) {
   const router = useRouter()
-  const { data: profile, isLoading, isError, error } = useCableProfile(profileId)
+  const { data: profile, isLoading, isError, error, refetch } = useCableProfile(profileId)
   const updateMutation = useUpdateCableProfile()
   const deleteMutation = useDeleteCableProfile({
     onSuccess: () => {
@@ -74,19 +90,22 @@ export function CableProfileViewPage({ profileId }: { profileId: string }) {
   })
 
   if (isLoading) {
-    return (
-      <div className="flex flex-col items-center justify-center gap-4 py-24">
-        <p className="text-muted-foreground">Loading cable profile details...</p>
-      </div>
-    )
+    return <LoadingState title="Loading cable profile" description="Fetching cable profile details..." withSkeleton={false} />
   }
 
   if (isError || !profile) {
     return (
-      <div className="flex flex-col items-center justify-center gap-4 py-24">
-        <p className="text-muted-foreground">
-          {isError ? getErrorMessage(error, "Cable profile not found.") : "Cable profile not found."}
-        </p>
+      <div className="space-y-4">
+        <ErrorState
+          description={
+            isError
+              ? getErrorMessage(error, "We couldn't load cable profile details.")
+              : "Cable profile not found."
+          }
+          onRetry={() => {
+            void refetch()
+          }}
+        />
         <Button variant="outline" asChild>
           <Link href="/cable-profile-management">Back to Registry</Link>
         </Button>
@@ -190,15 +209,32 @@ export function CableProfileViewPage({ profileId }: { profileId: string }) {
         <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Attributes</h2>
         <Separator />
         <div className="space-y-3">
-          {currentProfile.attributes.map((attribute, index) => (
-            <div key={`${attribute.attribute_name}-${index}`} className="grid grid-cols-5 gap-4 text-sm">
-              <span className="font-medium">{attribute.attribute_name}</span>
-              <span>Count: {attribute.attribute_color_count}</span>
-              <span>{attribute.attribute_markings ? "Markings: Yes" : "Markings: No"}</span>
-              <span className="truncate">{attribute.attribute_colors ?? "-"}</span>
-              <span>{attribute.attribute_marking_value ?? "-"}</span>
-            </div>
-          ))}
+          {(currentProfile.attributes ?? []).map((attribute, index) => {
+            const isRibbonAttribute = attribute.attribute_name.trim().toLowerCase() === "ribbon"
+            const ribbonMeta = isRibbonAttribute ? parseRibbonAttributeMeta(attribute.attribute_colors) : null
+
+            return (
+              <div key={`${attribute.attribute_name}-${index}`} className="rounded-xl border border-border/60 p-4 space-y-3">
+                <p className="text-sm font-medium">{attribute.attribute_name}</p>
+
+                {ribbonMeta ? (
+                  <div className="grid grid-cols-1 gap-3">
+                    <div className="space-y-1.5">
+                      <Label>Count</Label>
+                      <Input value={ribbonMeta.count} readOnly />
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-4 gap-4 text-sm">
+                    <span>Count: {attribute.attribute_color_count}</span>
+                    <span>{attribute.attribute_markings ? "Markings: Yes" : "Markings: No"}</span>
+                    <span className="truncate">{attribute.attribute_colors ?? "-"}</span>
+                    <span>{attribute.attribute_marking_value ?? "-"}</span>
+                  </div>
+                )}
+              </div>
+            )
+          })}
         </div>
       </div>
 

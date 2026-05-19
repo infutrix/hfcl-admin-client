@@ -1,5 +1,6 @@
 import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
+import { AppErrorBoundary } from "@/components/providers/app-error-boundary"
 import { DashboardShell } from "@/components/dashboard-shell"
 import type { LoginResponse } from "@/lib/schema/auth.schema"
 
@@ -20,5 +21,9 @@ export default async function DashboardLayout({
     // ignore malformed cookie
   }
 
-  return <DashboardShell user={user}>{children}</DashboardShell>
+  return (
+    <AppErrorBoundary title="The dashboard failed to render.">
+      <DashboardShell user={user}>{children}</DashboardShell>
+    </AppErrorBoundary>
+  )
 }

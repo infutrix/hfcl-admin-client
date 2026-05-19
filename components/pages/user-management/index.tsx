@@ -36,6 +36,7 @@ import { usePlants } from "@/lib/hooks/use-plants"
 import { useDeleteUser, useUpdateUser, useUserRoles, useUsers } from "@/lib/hooks/use-users"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { ErrorState } from "@/components/ui/error-state"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -44,6 +45,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
+import { LoadingState } from "@/components/ui/loading-state"
 import {
   Table,
   TableBody,
@@ -83,11 +85,12 @@ function RoleBadge({ role }: { role: User["role_name"] }) {
     "qc inspector": "border-yellow-500/30 bg-yellow-500/10 text-yellow-700 dark:text-yellow-400",
     admin: "border-cyan-500/30 bg-cyan-500/10 text-cyan-700 dark:text-cyan-400",
   }
+  const normalizedRole = (role ?? "Unknown Role").toLowerCase()
   const badgeClass =
-    colorMap[role.toLowerCase()] ?? "border-border bg-muted/30 text-muted-foreground"
+    colorMap[normalizedRole] ?? "border-border bg-muted/30 text-muted-foreground"
   return (
     <Badge variant="outline" className={badgeClass}>
-      {role}
+      {role ?? "Unknown Role"}
     </Badge>
   )
 }
@@ -104,17 +107,22 @@ function mapApiUser(apiUser: ApiUser, roleById: Map<number, string>): User {
     typeof resolvedPlantId === "string" ? Number(resolvedPlantId) : resolvedPlantId
 
   return {
-    id: String(apiUser.id),
-    first_name: apiUser.first_name,
-    last_name: apiUser.last_name,
-    email: apiUser.email,
-    role_id: apiUser.role_id,
-    role_name: apiUser.userRole?.role ?? roleById.get(apiUser.role_id) ?? `Role ${apiUser.role_id}`,
+    id: String(apiUser?.id ?? ""),
+    first_name: apiUser?.first_name ?? "Unknown",
+    last_name: apiUser?.last_name ?? "User",
+    email: apiUser?.email ?? "-",
+    role_id: apiUser?.role_id ?? 0,
+    role_name: apiUser?.userRole?.role ?? roleById.get(apiUser?.role_id ?? 0) ?? `Role ${apiUser?.role_id ?? "-"}`,
     plant_id: Number.isFinite(normalizedPlantId) ? normalizedPlantId : 0,
-    status: apiUser.status,
-    created_at: apiUser.created_at,
-    modified_at: apiUser.modified_at,
+    status: apiUser?.status ?? "inactive",
+    created_at: apiUser?.created_at ?? "",
+    modified_at: apiUser?.modified_at ?? "",
   }
+}
+
+function getRouteUserId(user: User): string | null {
+  const id = String(user.id ?? "").trim()
+  return id.length > 0 ? id : null
 }
 
 interface RowActionsProps {
@@ -200,9 +208,27 @@ function SummaryCard({
 
 export default function UserManagement() {
   const router = useRouter()
-  const { data: apiUsers = [], isLoading: isUsersLoading, isError: isUsersError, error: usersError } = useUsers()
-  const { data: userRoles = [], isLoading: isRolesLoading, isError: isRolesError, error: rolesError } = useUserRoles()
-  const { data: plants = [], isLoading: isPlantsLoading, isError: isPlantsError, error: plantsError } = usePlants()
+  const {
+    data: apiUsers = [],
+    isLoading: isUsersLoading,
+    isError: isUsersError,
+    error: usersError,
+    refetch: refetchUsers,
+  } = useUsers()
+  const {
+    data: userRoles = [],
+    isLoading: isRolesLoading,
+    isError: isRolesError,
+    error: rolesError,
+    refetch: refetchRoles,
+  } = useUserRoles()
+  const {
+    data: plants = [],
+    isLoading: isPlantsLoading,
+    isError: isPlantsError,
+    error: plantsError,
+    refetch: refetchPlants,
+  } = usePlants()
   const updateUserMutation = useUpdateUser()
   const deleteUserMutation = useDeleteUser()
 
@@ -267,11 +293,21 @@ export default function UserManagement() {
   // ── Handlers ───────────────────────────────────────────────────────────────
 
   function handleView(user: User) {
-    router.push(`/user-management/${user.id}`)
+    const userId = getRouteUserId(user)
+    if (!userId) {
+      toast.error("Unable to open user details because this record has an invalid ID.")
+      return
+    }
+    router.push(`/user-management/${userId}`)
   }
 
   function handleEdit(user: User) {
-    router.push(`/user-management/${user.id}/edit`)
+    const userId = getRouteUserId(user)
+    if (!userId) {
+      toast.error("Unable to edit user because this record has an invalid ID.")
+      return
+    }
+    router.push(`/user-management/${userId}/edit`)
   }
 
   function handleAddNew() {
@@ -279,8 +315,14 @@ export default function UserManagement() {
   }
 
   async function handleToggleStatus(user: User) {
+    const userId = getRouteUserId(user)
+    if (!userId) {
+      toast.error("Unable to update status because this record has an invalid ID.")
+      return
+    }
+
     updateUserMutation.mutate({
-      id: user.id,
+      id: userId,
       data: {
         first_name: user.first_name,
         last_name: user.last_name,
@@ -293,12 +335,18 @@ export default function UserManagement() {
   }
 
   function handleDelete(user: User) {
+    const userId = getRouteUserId(user)
+    if (!userId) {
+      toast.error("Unable to delete user because this record has an invalid ID.")
+      return
+    }
+
     toast.warning(`Delete "${user.first_name} ${user.last_name}"?`, {
       description: "This action cannot be undone.",
       action: {
         label: "Delete",
         onClick: () => {
-          deleteUserMutation.mutate(user.id)
+          deleteUserMutation.mutate(userId)
         },
       },
       cancel: {
@@ -307,12 +355,6 @@ export default function UserManagement() {
       },
     })
   }
-
-      {isError && (
-        <div className="rounded-2xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
-          {getErrorMessage(combinedError, "Failed to load users.")}
-        </div>
-      )}
 
   // ── Table columns ──────────────────────────────────────────────────────────
 
@@ -352,11 +394,6 @@ export default function UserManagement() {
           </Button>
         ),
         cell: ({ row }) => <RoleBadge role={row.original.role_name} />,
-      },
-      {
-        accessorKey: "plant_id",
-        header: "Plant",
-        cell: ({ row }) => <span className="text-sm">{getUserPlantLabel(row.original)}</span>,
       },
       {
         accessorKey: "status",
@@ -403,6 +440,21 @@ export default function UserManagement() {
   const totalUsers = users.length
   const activeUsers = users.filter((u) => u.status === "active").length
   const inactiveUsers = users.filter((u) => u.status === "inactive").length
+
+  if (isLoading) {
+    return <LoadingState title="Loading users" description="Fetching users, roles, and plants..." />
+  }
+
+  if (isError) {
+    return (
+      <ErrorState
+        description={getErrorMessage(combinedError, "We couldn't load users.")}
+        onRetry={() => {
+          void Promise.all([refetchUsers(), refetchRoles(), refetchPlants()])
+        }}
+      />
+    )
+  }
 
   // ── Render ─────────────────────────────────────────────────────────────────
 
@@ -480,13 +532,7 @@ export default function UserManagement() {
             ))}
           </TableHeader>
           <TableBody>
-            {isLoading ? (
-              <TableRow>
-                <TableCell colSpan={columns.length} className="h-32 text-center text-muted-foreground">
-                  Loading users...
-                </TableCell>
-              </TableRow>
-            ) : table.getRowModel().rows.length === 0 ? (
+            {table.getRowModel().rows.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={columns.length} className="h-32 text-center text-muted-foreground">
                   No users found.

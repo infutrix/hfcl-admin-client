@@ -18,7 +18,10 @@ const PLANTS_LIST_STALE_TIME = 5 * 60 * 1000
 export function usePlants(): UseQueryResult<Plant[], Error> {
   return useQuery({
     queryKey: plantKeys.list(),
-    queryFn: () => PlantRoute.getAll(),
+    queryFn: async () => {
+      const data = await PlantRoute.getAll()
+      return Array.isArray(data) ? data : []
+    },
     staleTime: PLANTS_LIST_STALE_TIME,
   })
 }
@@ -26,7 +29,13 @@ export function usePlants(): UseQueryResult<Plant[], Error> {
 export function usePlant(id?: number): UseQueryResult<Plant, Error> {
   return useQuery({
     queryKey: plantKeys.detail(id ?? -1),
-    queryFn: () => PlantRoute.getById(id as number),
+    queryFn: async () => {
+      const data = await PlantRoute.getById(id as number)
+      if (!data || typeof data !== "object") {
+        throw new Error("Plant details are unavailable.")
+      }
+      return data
+    },
     enabled: Number.isInteger(id) && (id as number) > 0,
     staleTime: 60 * 1000,
   })

@@ -14,6 +14,24 @@ const axiosInstance = axios.create({
   withCredentials: true,
 });
 
+function getPayloadMessage(payload: unknown): string | null {
+  if (!payload || typeof payload !== "object") {
+    return null;
+  }
+
+  const message = (payload as { message?: unknown }).message;
+  if (typeof message === "string" && message.trim().length > 0) {
+    return message;
+  }
+
+  const error = (payload as { error?: unknown }).error;
+  if (typeof error === "string" && error.trim().length > 0) {
+    return error;
+  }
+
+  return null;
+}
+
 /**
  * Request interceptor
  */
@@ -27,13 +45,40 @@ axiosInstance.interceptors.request.use((config) => {
  * Response interceptor
  */
 axiosInstance.interceptors.response.use(
-  (response) => response.data,
+  (response) => {
+    if (response.status === 204 || response.status === 205) {
+      return null;
+    }
+
+    if (response.data === undefined || response.data === null) {
+      throw new Error("Empty API response");
+    }
+
+    return response.data;
+  },
 
   async (error) => {
-    if (error.response?.status === 401) {
+    const status = error?.response?.status ?? 0;
+    const payload = error?.response?.data;
+
+    if (status === 401 && typeof window !== "undefined") {
       window.location.href = "/login";
     }
-    return Promise.reject(error.response?.data ?? error);
+
+    const message =
+      getPayloadMessage(payload) ??
+      (status === 0
+        ? "Network error. Please check your connection and try again."
+        : `Request failed with status ${status}`);
+
+    const normalizedError = new Error(message) as Error & {
+      status?: number;
+      payload?: unknown;
+    };
+    normalizedError.status = status;
+    normalizedError.payload = payload;
+
+    return Promise.reject(normalizedError);
   }
 );
 

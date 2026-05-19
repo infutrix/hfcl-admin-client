@@ -36,6 +36,7 @@ import {
 import type { CableProfileListItem } from "@/lib/schema/cable-profile.schema"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { ErrorState } from "@/components/ui/error-state"
 import {
   Dialog,
   DialogContent,
@@ -52,6 +53,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
+import { LoadingState } from "@/components/ui/loading-state"
 import {
   Table,
   TableBody,
@@ -150,7 +152,7 @@ function RowActions({ profile, onView, onEdit, onToggleStatus, onDelete }: RowAc
 export default function CableProfileManagement() {
   const router = useRouter()
   const [profileToDelete, setProfileToDelete] = useState<CableProfileListItem | null>(null)
-  const { data: profiles = [], isLoading, isError, error } = useCableProfiles()
+  const { data: profiles = [], isLoading, isError, error, refetch } = useCableProfiles()
   const updateMutation = useUpdateCableProfile()
   const deleteMutation = useDeleteCableProfile({
     onSuccess: () => setProfileToDelete(null),
@@ -163,14 +165,14 @@ export default function CableProfileManagement() {
   const filteredProfiles = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
     return profiles.filter((profile) => {
-      const attributes = profile.attributes ?? []
+      const attributes = profile?.attributes ?? []
       const matchesSearch =
         !q ||
-        profile.cable_profile_name.toLowerCase().includes(q) ||
-        (profile.profile_key_value ?? "").toLowerCase().includes(q) ||
+        (profile?.cable_profile_name ?? "").toLowerCase().includes(q) ||
+        (profile?.profile_key_value ?? "").toLowerCase().includes(q) ||
         attributes.some(
           (attribute) =>
-            attribute.attribute_name.toLowerCase().includes(q) ||
+            (attribute?.attribute_name ?? "").toLowerCase().includes(q) ||
             (attribute.attribute_colors ?? "").toLowerCase().includes(q)
         )
       const matchesStatus = statusFilter === "all" || (statusFilter === "active" ? profile.status : !profile.status)
@@ -228,11 +230,6 @@ export default function CableProfileManagement() {
       cell: ({ row }) => <span className="font-medium">{row.original.cable_profile_name}</span>,
     },
     {
-      id: "attributes",
-      header: "Attributes",
-      cell: ({ row }) => <span>{row.original.attributes?.length ?? 0}</span>,
-    },
-    {
       accessorKey: "status",
       header: "Status",
       cell: ({ row }) => <StatusBadge status={row.original.status} />,
@@ -270,6 +267,21 @@ export default function CableProfileManagement() {
   const fromRow = pageIndex * pageSize + 1
   const toRow = Math.min((pageIndex + 1) * pageSize, totalRows)
 
+  if (isLoading) {
+    return <LoadingState title="Loading cable profiles" description="Fetching cable profile registry data..." />
+  }
+
+  if (isError) {
+    return (
+      <ErrorState
+        description={getErrorMessage(error, "We couldn't load cable profiles.")}
+        onRetry={() => {
+          void refetch()
+        }}
+      />
+    )
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
@@ -282,12 +294,6 @@ export default function CableProfileManagement() {
           Add Profile
         </Button>
       </div>
-
-      {isError && (
-        <div className="rounded-2xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
-          {getErrorMessage(error, "Failed to load cable profiles.")}
-        </div>
-      )}
 
       <div className="grid grid-cols-3 gap-4">
         <SummaryCard label="Total Profiles" value={profiles.length} />
@@ -334,13 +340,7 @@ export default function CableProfileManagement() {
             ))}
           </TableHeader>
           <TableBody>
-            {isLoading ? (
-              <TableRow>
-                <TableCell colSpan={columns.length} className="h-32 text-center text-muted-foreground">
-                  Loading profiles...
-                </TableCell>
-              </TableRow>
-            ) : table.getRowModel().rows.length ? (
+            {table.getRowModel().rows.length ? (
               table.getRowModel().rows.map((row) => (
                 <TableRow key={row.id}>
                   {row.getVisibleCells().map((cell) => (

@@ -56,11 +56,11 @@ const navAdmin = [
     url: "/customer-management",
     icon: <Building2Icon />,
   },
-  {
-    title: "Batches",
-    url: "/batches",
-    icon: <Layers3 />,
-  },
+  // {
+  //   title: "Batches",
+  //   url: "/batches",
+  //   icon: <Layers3 />,
+  // },
   // {
   //   title: "Cable Profiles",
   //   url: "/cable-profile-management",
@@ -85,6 +85,14 @@ const cableAdmin = [
     icon: <Cable />,
   },
 
+]
+
+const sessionManagement = [
+  {
+    title: "Batch Cable",
+    url: "/batch-cable",
+    icon: <Layers3 />,
+  },
 ]
 
 export function AppSidebar({
@@ -116,6 +124,7 @@ export function AppSidebar({
         <NavMain items={navOverview} label="Overview" />
         <NavMain items={navAdmin} label="Administration" />
         <NavMain items={cableAdmin} label="Cable Management" />
+        <NavMain items={sessionManagement} label="Session Management" />
       </SidebarContent>
       <SidebarFooter>
         {user && <NavUser user={user} />}

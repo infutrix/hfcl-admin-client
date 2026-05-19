@@ -21,6 +21,8 @@ import {
 import type { Batch } from "@/lib/schema/batch.schema"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { ErrorState } from "@/components/ui/error-state"
+import { LoadingState } from "@/components/ui/loading-state"
 import { Separator } from "@/components/ui/separator"
 
 function formatDate(iso: string): string {
@@ -56,7 +58,7 @@ function DetailItem({ label, value, mono }: { label: string; value: string; mono
 
 export function BatchViewPage({ batchId }: { batchId: string }) {
   const router = useRouter()
-  const { data: batch, isLoading, isError, error } = useBatch(batchId)
+  const { data: batch, isLoading, isError, error, refetch } = useBatch(batchId)
   const updateBatchMutation = useUpdateBatch()
   const deleteBatchMutation = useDeleteBatch({
     onSuccess: () => {
@@ -65,19 +67,18 @@ export function BatchViewPage({ batchId }: { batchId: string }) {
   })
 
   if (isLoading) {
-    return (
-      <div className="flex flex-col items-center justify-center gap-4 py-24">
-        <p className="text-muted-foreground">Loading batch details...</p>
-      </div>
-    )
+    return <LoadingState title="Loading batch" description="Fetching batch details..." withSkeleton={false} />
   }
 
   if (isError || !batch) {
     return (
-      <div className="flex flex-col items-center justify-center gap-4 py-24">
-        <p className="text-muted-foreground">
-          {isError ? getErrorMessage(error, "Batch not found.") : "Batch not found."}
-        </p>
+      <div className="space-y-4">
+        <ErrorState
+          description={isError ? getErrorMessage(error, "We couldn't load batch details.") : "Batch not found."}
+          onRetry={() => {
+            void refetch()
+          }}
+        />
         <Button variant="outline" asChild>
           <Link href="/batches">Back to Batch Registry</Link>
         </Button>
@@ -85,29 +86,31 @@ export function BatchViewPage({ batchId }: { batchId: string }) {
     )
   }
 
+  const currentBatch = batch
+
   function handleToggleStatus() {
     updateBatchMutation.mutate({
-      id: batch.id,
+      id: currentBatch.id,
       data: {
-        plant_id: batch.plant.id,
-        cable_type_id: batch.cable_type.id,
-        cable_profile_id: batch.cable_profile.id,
-        customer_id: batch.customer.id,
-        batch_name: batch.batch_name,
-        batch_code: batch.batch_code,
-        drum_number: batch.drum_number,
-        fiber_type: batch.fiber_type,
-        status: !batch.status,
+        plant_id: currentBatch.plant.id,
+        cable_type_id: currentBatch.cable_type.id,
+        cable_profile_id: currentBatch.cable_profile.id,
+        customer_id: currentBatch.customer.id,
+        batch_name: currentBatch.batch_name,
+        batch_code: currentBatch.batch_code,
+        drum_number: currentBatch.drum_number,
+        fiber_type: currentBatch.fiber_type,
+        status: !currentBatch.status,
       },
     })
   }
 
   function handleDelete() {
-    toast.warning(`Delete "${batch.batch_name}"?`, {
+    toast.warning(`Delete "${currentBatch.batch_name}"?`, {
       description: "This action cannot be undone.",
       action: {
         label: "Delete",
-        onClick: () => deleteBatchMutation.mutate(batch.id),
+        onClick: () => deleteBatchMutation.mutate(currentBatch.id),
       },
       cancel: { label: "Cancel", onClick: () => {} },
     })
@@ -120,7 +123,7 @@ export function BatchViewPage({ batchId }: { batchId: string }) {
           Batch Registry
         </Link>
         <ChevronRightIcon className="size-3.5" />
-        <span className="max-w-xs truncate font-medium text-foreground">{batch.batch_name}</span>
+        <span className="max-w-xs truncate font-medium text-foreground">{currentBatch.batch_name}</span>
       </nav>
 
       <div className="flex items-start justify-between gap-4">
@@ -130,16 +133,16 @@ export function BatchViewPage({ batchId }: { batchId: string }) {
           </Button>
           <div>
             <div className="flex items-center gap-2.5">
-              <h1 className="text-xl font-semibold">{batch.batch_name}</h1>
-              <StatusBadge status={batch.status} />
+              <h1 className="text-xl font-semibold">{currentBatch.batch_name}</h1>
+              <StatusBadge status={currentBatch.status} />
             </div>
-            <p className="mt-0.5 font-mono text-sm text-muted-foreground">#{batch.id}</p>
+            <p className="mt-0.5 font-mono text-sm text-muted-foreground">#{currentBatch.id}</p>
           </div>
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
           <Button variant="outline" size="sm" onClick={handleToggleStatus}>
-            {batch.status ? (
+            {currentBatch.status ? (
               <>
                 <PowerOffIcon />Deactivate
               </>
@@ -152,7 +155,7 @@ export function BatchViewPage({ batchId }: { batchId: string }) {
           <Button variant="destructive" size="sm" onClick={handleDelete}>
             <Trash2Icon />Delete
           </Button>
-          <Button size="sm" onClick={() => router.push(`/batches/${batch.id}/edit`)}>
+          <Button size="sm" onClick={() => router.push(`/batches/${currentBatch.id}/edit`)}>
             <PencilIcon />Edit
           </Button>
         </div>
@@ -165,15 +168,15 @@ export function BatchViewPage({ batchId }: { batchId: string }) {
           </h2>
           <Separator />
           <div className="grid grid-cols-2 gap-x-6 gap-y-4">
-            <DetailItem label="System ID" value={String(batch.id)} mono />
-            <DetailItem label="Batch Name" value={batch.batch_name} />
-            <DetailItem label="Batch Code" value={batch.batch_code} mono />
-            <DetailItem label="Drum Number" value={batch.drum_number} mono />
-            <DetailItem label="Fiber Type" value={batch.fiber_type} />
-            <DetailItem label="Plant" value={batch.plant.plant_name} />
-            <DetailItem label="Cable Type" value={batch.cable_type.name} />
-            <DetailItem label="Cable Profile" value={batch.cable_profile.cable_profile_name} />
-            <DetailItem label="Customer" value={batch.customer.name} />
+            <DetailItem label="System ID" value={String(currentBatch.id)} mono />
+            <DetailItem label="Batch Name" value={currentBatch.batch_name} />
+            <DetailItem label="Batch Code" value={currentBatch.batch_code} mono />
+            <DetailItem label="Drum Number" value={currentBatch.drum_number} mono />
+            <DetailItem label="Fiber Type" value={currentBatch.fiber_type} />
+            <DetailItem label="Plant" value={currentBatch?.plant?.plant_name ?? "Unknown Plant"} />
+            <DetailItem label="Cable Type" value={currentBatch?.cable_type?.name ?? "Unknown Cable Type"} />
+            <DetailItem label="Cable Profile" value={currentBatch?.cable_profile?.cable_profile_name ?? "Unknown Profile"} />
+            <DetailItem label="Customer" value={currentBatch?.customer?.name ?? "Unknown Customer"} />
           </div>
         </div>
 
@@ -183,23 +186,23 @@ export function BatchViewPage({ batchId }: { batchId: string }) {
           </h2>
           <Separator />
           <div className="grid grid-cols-2 gap-x-6 gap-y-4">
-            <DetailItem label="Created" value={formatDate(batch.created_at)} />
-            <DetailItem label="Last Updated" value={formatDate(batch.modified_at)} />
+            <DetailItem label="Created" value={formatDate(currentBatch.created_at)} />
+            <DetailItem label="Last Updated" value={formatDate(currentBatch.modified_at)} />
             <DetailItem
               label="Created By"
-              value={batch.created_by?.id !== undefined ? String(batch.created_by.id) : "N/A"}
+              value={currentBatch.created_by?.id !== undefined ? String(currentBatch.created_by.id) : "N/A"}
               mono
             />
             <DetailItem
               label="Modified By"
-              value={batch.modified_by?.id !== undefined ? String(batch.modified_by.id) : "N/A"}
+              value={currentBatch.modified_by?.id !== undefined ? String(currentBatch.modified_by.id) : "N/A"}
               mono
             />
           </div>
         </div>
       </div>
 
-      {!batch.status && (
+      {!currentBatch.status && (
         <p className="text-xs text-muted-foreground">
           * This batch is currently inactive and may be hidden in dependent workflows.
         </p>

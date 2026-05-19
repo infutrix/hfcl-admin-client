@@ -25,7 +25,10 @@ const WAVELENGTH_LIST_STALE_TIME = 5 * 60 * 1000
 export function useWavelengths(): UseQueryResult<Wavelength[], Error> {
   return useQuery({
     queryKey: wavelengthKeys.list(),
-    queryFn: () => WavelengthRoute.getAll(),
+    queryFn: async () => {
+      const data = await WavelengthRoute.getAll()
+      return Array.isArray(data) ? data : []
+    },
     staleTime: WAVELENGTH_LIST_STALE_TIME,
   })
 }
@@ -33,7 +36,10 @@ export function useWavelengths(): UseQueryResult<Wavelength[], Error> {
 export function useWavelengthConfigs(): UseQueryResult<WavelengthConfigWithWavelength[], Error> {
   return useQuery({
     queryKey: wavelengthKeys.configList(),
-    queryFn: () => WavelengthRoute.getAllConfigs(),
+    queryFn: async () => {
+      const data = await WavelengthRoute.getAllConfigs()
+      return Array.isArray(data) ? data : []
+    },
     staleTime: WAVELENGTH_LIST_STALE_TIME,
   })
 }
@@ -41,7 +47,13 @@ export function useWavelengthConfigs(): UseQueryResult<WavelengthConfigWithWavel
 export function useWavelength(id?: number | string): UseQueryResult<WavelengthWithConfigs, Error> {
   return useQuery({
     queryKey: wavelengthKeys.detail(id ?? ""),
-    queryFn: () => WavelengthRoute.getById(id as number | string),
+    queryFn: async () => {
+      const data = await WavelengthRoute.getById(id as number | string)
+      if (!data || typeof data !== "object") {
+        throw new Error("Wavelength details are unavailable.")
+      }
+      return data
+    },
     enabled: id !== undefined && id !== null && String(id).length > 0,
     staleTime: 60 * 1000,
   })

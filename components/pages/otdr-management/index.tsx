@@ -26,6 +26,7 @@ import {
 } from "@/lib/hooks/use-otdr"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { ErrorState } from "@/components/ui/error-state"
 import {
   Dialog, DialogContent, DialogDescription,
   DialogFooter, DialogHeader, DialogTitle,
@@ -35,6 +36,7 @@ import {
   DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
+import { LoadingState } from "@/components/ui/loading-state"
 import {
   Table, TableBody, TableCell,
   TableHead, TableHeader, TableRow,
@@ -98,7 +100,7 @@ function RowActions({ device, onView, onEdit, onToggleStatus, onDelete }: RowAct
 const OTDRManagement = () => {
   const router = useRouter()
   const [deviceToDelete, setDeviceToDelete] = useState<OtdrDevice | null>(null)
-  const { data: devices = [], isLoading, isError, error } = useOtdrDevices()
+  const { data: devices = [], isLoading, isError, error, refetch } = useOtdrDevices()
   const updateOtdrMutation = useUpdateOtdrDevice()
   const deleteOtdrMutation = useDeleteOtdrDevice({
     onSuccess: () => setDeviceToDelete(null),
@@ -111,11 +113,11 @@ const OTDRManagement = () => {
     const q = searchQuery.trim().toLowerCase()
     return devices.filter((d) => {
       const matchesSearch = !q ||
-        d.device_name.toLowerCase().includes(q) ||
-        d.device_id.toLowerCase().includes(q) ||
-        d.manufacturer.toLowerCase().includes(q) ||
-        d.model.toLowerCase().includes(q) ||
-        d.ip_address.includes(q) ||
+        (d?.device_name ?? "").toLowerCase().includes(q) ||
+        (d?.device_id ?? "").toLowerCase().includes(q) ||
+        (d?.manufacturer ?? "").toLowerCase().includes(q) ||
+        (d?.model ?? "").toLowerCase().includes(q) ||
+        (d?.ip_address ?? "").includes(q) ||
         String(d.plant_id).includes(q)
       return matchesSearch && (statusFilter === "all" || (statusFilter === "active" ? d.status : !d.status))
     })
@@ -239,6 +241,21 @@ const OTDRManagement = () => {
   const fromRow = pageIndex * pageSize + 1
   const toRow = Math.min((pageIndex + 1) * pageSize, totalRows)
 
+  if (isLoading) {
+    return <LoadingState title="Loading OTDR devices" description="Fetching OTDR registry data..." />
+  }
+
+  if (isError) {
+    return (
+      <ErrorState
+        description={getErrorMessage(error, "We couldn't load OTDR devices.")}
+        onRetry={() => {
+          void refetch()
+        }}
+      />
+    )
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
@@ -248,12 +265,6 @@ const OTDRManagement = () => {
         </div>
         <Button onClick={handleAddNew}><PlusIcon />Add Device</Button>
       </div>
-
-      {isError && (
-        <div className="rounded-2xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
-          {getErrorMessage(error, "Failed to load OTDR devices.")}
-        </div>
-      )}
 
       <div className="grid grid-cols-3 gap-4">
         <SummaryCard label="Total Devices" value={devices.length} />
@@ -288,13 +299,7 @@ const OTDRManagement = () => {
             ))}
           </TableHeader>
           <TableBody>
-            {isLoading ? (
-              <TableRow>
-                <TableCell colSpan={columns.length} className="h-32 text-center text-muted-foreground">
-                  Loading devices...
-                </TableCell>
-              </TableRow>
-            ) : table.getRowModel().rows.length ? (
+            {table.getRowModel().rows.length ? (
               table.getRowModel().rows.map((row) => (
                 <TableRow key={row.id}>
                   {row.getVisibleCells().map((cell) => (
