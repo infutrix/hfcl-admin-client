@@ -1,10 +1,7 @@
-import CustomerManagement from '@/components/pages/customer-management'
-import React from 'react'
+import { notFound } from "next/navigation"
 
 const page = () => {
-  return (
-    <CustomerManagement />
-  )
+  notFound()
 }
 
 export default page

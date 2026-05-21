@@ -204,7 +204,7 @@ const CableTypes = () => {
         />
       </div>
 
-      <div className="rounded-2xl border border-border/60 overflow-hidden">
+      <div className="rounded-xl border border-border/60 overflow-hidden">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (

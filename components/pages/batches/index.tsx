@@ -367,7 +367,7 @@ const Batches = () => {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-border/60">
+      <div className="overflow-hidden rounded-xl border border-border/60">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (

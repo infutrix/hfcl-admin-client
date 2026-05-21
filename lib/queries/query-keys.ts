@@ -64,3 +64,8 @@ export const wavelengthKeys = {
   configList: () => [...wavelengthKeys.all, "config-list"] as const,
   detail: (id: number | string) => [...wavelengthKeys.all, "detail", id] as const,
 }
+
+export const dashboardKeys = {
+  all: ["dashboard"] as const,
+  summary: (roleId: number | string) => [...dashboardKeys.all, "summary", roleId] as const,
+}

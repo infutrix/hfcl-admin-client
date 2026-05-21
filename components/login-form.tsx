@@ -4,8 +4,8 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Eye, EyeOff, Loader2, Mail, Lock, ShieldCheck } from "lucide-react"
-import { useState } from "react"
-import { useRouter } from "next/navigation"
+import { useEffect, useState } from "react"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { toast } from "sonner"
 import { loginSchema, type LoginFormData } from "@/lib/schema/auth.schema"
 import Auth from "@/lib/routes/auth.route"
@@ -20,11 +20,25 @@ export function LoginForm({
   ...props
 }: React.ComponentProps<"div">) {
   const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
   const [showPassword, setShowPassword] = useState(false)
   const [keepSignedIn, setKeepSignedIn] = useState(true)
   const [formData, setFormData] = useState<LoginFormData>(EMPTY_FORM)
   const [errors, setErrors] = useState<Partial<Record<keyof LoginFormData, string>>>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  useEffect(() => {
+    const reason = searchParams.get("reason")
+    if (reason !== "no-access") return
+
+    toast.error("Unauthorized")
+
+    const nextParams = new URLSearchParams(searchParams.toString())
+    nextParams.delete("reason")
+    const nextUrl = nextParams.toString() ? `${pathname}?${nextParams.toString()}` : pathname
+    router.replace(nextUrl)
+  }, [pathname, router, searchParams])
 
   function handleChange(field: keyof LoginFormData, value: string) {
     setFormData((prev) => ({ ...prev, [field]: value }))
@@ -54,9 +68,21 @@ export function LoginForm({
 
     try {
       const response = await Auth.login(result.data)
+      const plantId =
+        typeof (response.user as { plant_id?: unknown }).plant_id === "number"
+          ? (response.user as { plant_id: number }).plant_id
+          : null
+
+      if (plantId !== null) {
+        localStorage.setItem("plant_id", String(plantId))
+      } else {
+        localStorage.removeItem("plant_id")
+      }
+
       toast.success(`Welcome back, ${response.user.first_name}!`)
       router.push("/")
     } catch (err: any) {
+      localStorage.removeItem("plant_id")
       const message =
         err?.message ?? err?.error ?? "Login failed. Please try again."
       toast.error(message)
@@ -106,12 +132,12 @@ export function LoginForm({
             <label htmlFor="password" className="text-[11px] font-semibold tracking-widest text-gray-500 uppercase">
               Password
             </label>
-            <button
+            {/* <button
               type="button"
               className="text-sm font-semibold text-[#1a4dab] hover:underline"
             >
               Forgot?
-            </button>
+            </button> */}
           </div>
           <div className="relative">
             <Lock size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
@@ -141,14 +167,14 @@ export function LoginForm({
 
         {/* Keep me signed in + version */}
         <div className="flex items-center justify-between">
-          <label className="flex items-center gap-2 cursor-pointer select-none">
+          {/* <label className="flex items-center gap-2 cursor-pointer select-none">
             <Checkbox
               checked={keepSignedIn}
               onCheckedChange={(val) => setKeepSignedIn(val === true)}
             />
             <span className="text-sm text-gray-600">Keep me signed in</span>
-          </label>
-          <span className="text-xs text-gray-400">v 2.4.1</span>
+          </label> */}
+          {/* <span className="text-xs text-gray-400">v 2.4.1</span> */}
         </div>
 
         {/* Submit */}
@@ -163,7 +189,7 @@ export function LoginForm({
               Signing in...
             </>
           ) : (
-            "Sign in to console"
+            "Login"
           )}
         </Button>
 

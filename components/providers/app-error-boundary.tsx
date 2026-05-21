@@ -42,11 +42,11 @@ export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorB
         <p className="mt-1 text-sm text-muted-foreground">
           Please retry. If this keeps happening, refresh the page.
         </p>
-        <div className="mt-4">
+        {/* <div className="mt-4">
           <Button type="button" variant="outline" onClick={this.handleReset}>
             Retry
           </Button>
-        </div>
+        </div> */}
       </div>
     )
   }

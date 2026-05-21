@@ -19,7 +19,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar"
-import { EllipsisVerticalIcon, LogOutIcon } from "lucide-react"
+import { EllipsisVerticalIcon, LogOutIcon, Settings } from "lucide-react"
 import { useRouter } from "next/navigation"
 import type { LoginResponse } from "@/lib/schema/auth.schema"
 
@@ -79,6 +79,10 @@ export function NavUser({ user }: { user: LoginResponse["user"] }) {
             <DropdownMenuItem onClick={handleLogout}>
               <LogOutIcon />
               Log out
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => router.push("/setting")}>
+              <Settings />
+              Settings
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

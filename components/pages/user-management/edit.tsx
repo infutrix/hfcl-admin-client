@@ -54,6 +54,14 @@ const EMPTY_FORM: UserFormState = {
   status: "active",
 }
 
+const PLANT_OPERATOR_ROLE_ID = "1"
+
+type SessionUser = {
+  role_id?: unknown
+  role_name?: unknown
+  role_identifier?: unknown
+}
+
 function normalizeNumericString(value: unknown): string {
   if (typeof value === "number" && Number.isFinite(value) && value > 0) {
     return String(value)
@@ -107,6 +115,73 @@ function normalizePlantOption(value: unknown): PlantOption | null {
   }
 }
 
+function resolveUserPlantSelection(
+  user: ApiUser | undefined,
+  plants: Array<{ id: number | string; plant_name: string }>
+): PlantOption | null {
+  if (!user) return null
+
+  const rawUser = user as ApiUser & {
+    plantId?: number | string
+    plant?: { id?: number | string; plant_id?: number | string; plant_name?: string; name?: string } | string
+    plant_name?: string
+    data?: {
+      plant_id?: number | string
+      plantId?: number | string
+      plant?: { id?: number | string; plant_id?: number | string; plant_name?: string; name?: string } | string
+      plant_name?: string
+    }
+  }
+
+  const directId =
+    rawUser.plant_id ??
+    rawUser.plantId ??
+    (typeof rawUser.plant === "object"
+      ? (rawUser.plant?.id ?? rawUser.plant?.plant_id)
+      : undefined) ??
+    rawUser.data?.plant_id ??
+    rawUser.data?.plantId ??
+    (typeof rawUser.data?.plant === "object"
+      ? (rawUser.data?.plant?.id ?? rawUser.data?.plant?.plant_id)
+      : undefined)
+
+  const resolvedId = normalizeNumericString(directId)
+
+  const rawPlantName =
+    rawUser.plant_name ??
+    (typeof rawUser.plant === "object" ? rawUser.plant?.plant_name : undefined) ??
+    (typeof rawUser.plant === "object" ? rawUser.plant?.name : undefined) ??
+    (typeof rawUser.plant === "string" ? rawUser.plant : undefined) ??
+    rawUser.data?.plant_name ??
+    (typeof rawUser.data?.plant === "object" ? rawUser.data?.plant?.plant_name : undefined) ??
+    (typeof rawUser.data?.plant === "object" ? rawUser.data?.plant?.name : undefined) ??
+    (typeof rawUser.data?.plant === "string" ? rawUser.data?.plant : undefined)
+
+  if (resolvedId) {
+    const matchedPlant = plants.find((plant) => String(plant.id) === resolvedId)
+    return {
+      id: resolvedId,
+      plant_name:
+        matchedPlant?.plant_name ||
+        normalizeText(rawPlantName) ||
+        `Plant ${resolvedId}`,
+    }
+  }
+
+  const normalizedName = normalizeText(rawPlantName).toLowerCase()
+  if (!normalizedName) return null
+
+  const matchedByName = plants.find(
+    (plant) => plant.plant_name.trim().toLowerCase() === normalizedName
+  )
+  if (!matchedByName) return null
+
+  return {
+    id: String(matchedByName.id),
+    plant_name: matchedByName.plant_name,
+  }
+}
+
 function getRoleFromApiUser(user: ApiUser | undefined): RoleOption | null {
   if (!user) return null
 
@@ -123,16 +198,11 @@ function getRoleFromApiUser(user: ApiUser | undefined): RoleOption | null {
   }
 }
 
-function getPlantFromApiUser(user: ApiUser | undefined): PlantOption | null {
-  if (!user) return null
-
-  const id = normalizeNumericString(user.plant_id)
-  if (!id) return null
-
-  return {
-    id,
-    plant_name: `Plant ${id}`,
-  }
+function getPlantFromApiUser(
+  user: ApiUser | undefined,
+  plants: Array<{ id: number | string; plant_name: string }>
+): PlantOption | null {
+  return resolveUserPlantSelection(user, plants)
 }
 
 function isPlantRole(role: { role?: string; identifier?: string } | undefined): boolean {
@@ -149,6 +219,38 @@ function isPlantRole(role: { role?: string; identifier?: string } | undefined): 
   )
 }
 
+function parseSessionUserFromCookie(): SessionUser | null {
+  if (typeof document === "undefined") return null
+
+  const userCookie = document.cookie
+    .split("; ")
+    .find((cookie) => cookie.startsWith("user="))
+
+  if (!userCookie) return null
+
+  const encodedValue = userCookie.slice("user=".length)
+
+  try {
+    return JSON.parse(decodeURIComponent(encodedValue)) as SessionUser
+  } catch {
+    return null
+  }
+}
+
+function isPlantSupervisorSession(user: SessionUser | null): boolean {
+  if (!user) return false
+
+  const roleName = normalizeText(user.role_name).toLowerCase()
+  const roleIdentifier = normalizeText(user.role_identifier).toLowerCase()
+
+  return roleName === "plant supervisor" || roleIdentifier === "plant_supervisor"
+}
+
+function getStoredPlantId(): string {
+  if (typeof window === "undefined") return ""
+  return normalizeNumericString(window.localStorage.getItem("plant_id"))
+}
+
 /**
  * Handles both Add (/user-management/add) and Edit (/user-management/[id]/edit).
  * Detects mode from the presence of params.id.
@@ -159,6 +261,12 @@ export function UserFormPage() {
 
   const userId = params?.id
   const isEditing = !!userId
+  const sessionUser = useMemo(() => parseSessionUserFromCookie(), [])
+  const currentUserPlantId = useMemo(() => getStoredPlantId(), [])
+  const isPlantSupervisor = isPlantSupervisorSession(sessionUser)
+  const isPlantSupervisorCreatingUser = !isEditing && isPlantSupervisor
+  const isPlantSupervisorEditingUser = isEditing && isPlantSupervisor
+  const isRolePlantReadOnly = isPlantSupervisorCreatingUser || isPlantSupervisorEditingUser
 
   const {
     data: apiUser,
@@ -213,6 +321,21 @@ export function UserFormPage() {
     return options
   }, [userRoles, apiUser, formData.role_id])
 
+  const effectiveRoleOptions = useMemo(() => {
+    if (!isPlantSupervisorCreatingUser) return roleOptions
+
+    const operatorRole = roleOptions.find((role) => role.id === PLANT_OPERATOR_ROLE_ID)
+    if (operatorRole) return [operatorRole]
+
+    return [
+      {
+        id: PLANT_OPERATOR_ROLE_ID,
+        role: "Plant Operator",
+        identifier: "plant_operator",
+      },
+    ]
+  }, [isPlantSupervisorCreatingUser, roleOptions])
+
   const plantOptions = useMemo(() => {
     const seen = new Set<string>()
     const options: PlantOption[] = []
@@ -224,7 +347,7 @@ export function UserFormPage() {
       options.push(normalized)
     }
 
-    const currentPlant = getPlantFromApiUser(apiUser)
+    const currentPlant = getPlantFromApiUser(apiUser, plants)
     if (currentPlant && !seen.has(currentPlant.id)) {
       seen.add(currentPlant.id)
       options.unshift(currentPlant)
@@ -241,15 +364,33 @@ export function UserFormPage() {
     return options
   }, [plants, apiUser, formData.plant_id])
 
+  const effectivePlantOptions = useMemo(() => {
+    if (!isPlantSupervisorCreatingUser) return plantOptions
+    if (!currentUserPlantId) return []
+
+    const currentPlant = plantOptions.find((plant) => plant.id === currentUserPlantId)
+    if (currentPlant) return [currentPlant]
+
+    return [{ id: currentUserPlantId, plant_name: `Plant ${currentUserPlantId}` }]
+  }, [isPlantSupervisorCreatingUser, plantOptions, currentUserPlantId])
+
   const selectedRole = useMemo(
-    () => roleOptions.find((role) => role.id === formData.role_id),
-    [roleOptions, formData.role_id]
+    () => effectiveRoleOptions.find((role) => role.id === formData.role_id),
+    [effectiveRoleOptions, formData.role_id]
   )
   const selectedPlant = useMemo(
-    () => plantOptions.find((plant) => plant.id === formData.plant_id),
-    [plantOptions, formData.plant_id]
+    () => effectivePlantOptions.find((plant) => plant.id === formData.plant_id),
+    [effectivePlantOptions, formData.plant_id]
   )
   const showPlantField = isPlantRole(selectedRole)
+  const lockedEditRoleId = useMemo(() => {
+    if (!isPlantSupervisorEditingUser) return ""
+    return normalizeNumericString(apiUser?.userRole?.id ?? apiUser?.role_id)
+  }, [isPlantSupervisorEditingUser, apiUser])
+  const lockedEditPlantId = useMemo(() => {
+    if (!isPlantSupervisorEditingUser) return ""
+    return resolveUserPlantSelection(apiUser, plants)?.id ?? ""
+  }, [isPlantSupervisorEditingUser, apiUser, plants])
 
   const selectedRoleLabel =
     selectedRole?.role || (formData.role_id ? `Role ${formData.role_id}` : "")
@@ -260,25 +401,33 @@ export function UserFormPage() {
   useEffect(() => {
     if (!isEditing || !apiUser) return
 
+    const resolvedPlant = resolveUserPlantSelection(apiUser, plants)
+
     setFormData({
       first_name: normalizeText(apiUser.first_name),
       last_name: normalizeText(apiUser.last_name),
       email: normalizeText(apiUser.email),
       password: "",
       role_id: normalizeNumericString(apiUser.userRole?.id ?? apiUser.role_id),
-      plant_id: normalizeNumericString(apiUser.plant_id),
+      plant_id: resolvedPlant?.id ?? "",
       status: apiUser.status === "inactive" ? "inactive" : "active",
     })
     setErrors({})
-  }, [isEditing, apiUser])
+  }, [isEditing, apiUser, plants])
 
   // Initialize defaults for add mode when options become available.
   useEffect(() => {
     if (isEditing) return
 
     setFormData((prev) => {
-      const nextRoleId = prev.role_id || roleOptions[0]?.id || ""
-      const nextPlantId = prev.plant_id || plantOptions[0]?.id || ""
+      const nextRoleId =
+        isPlantSupervisorCreatingUser
+          ? PLANT_OPERATOR_ROLE_ID
+          : (prev.role_id || effectiveRoleOptions[0]?.id || "")
+      const nextPlantId =
+        isPlantSupervisorCreatingUser
+          ? currentUserPlantId
+          : (prev.plant_id || effectivePlantOptions[0]?.id || "")
 
       if (nextRoleId === prev.role_id && nextPlantId === prev.plant_id) {
         return prev
@@ -290,7 +439,13 @@ export function UserFormPage() {
         plant_id: nextPlantId,
       }
     })
-  }, [isEditing, roleOptions, plantOptions])
+  }, [
+    isEditing,
+    isPlantSupervisorCreatingUser,
+    currentUserPlantId,
+    effectiveRoleOptions,
+    effectivePlantOptions,
+  ])
 
   function handleFieldChange<K extends keyof UserFormState>(field: K, value: UserFormState[K]) {
     setFormData((prev) => ({ ...prev, [field]: value }))
@@ -302,8 +457,29 @@ export function UserFormPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
 
-    const roleId = normalizeNumericString(formData.role_id)
-    const plantId = normalizeNumericString(formData.plant_id)
+    const roleId = isPlantSupervisorCreatingUser
+      ? PLANT_OPERATOR_ROLE_ID
+      : (isPlantSupervisorEditingUser ? lockedEditRoleId : normalizeNumericString(formData.role_id))
+    const plantId = isPlantSupervisorCreatingUser
+      ? currentUserPlantId
+      : (isPlantSupervisorEditingUser ? lockedEditPlantId : normalizeNumericString(formData.plant_id))
+
+    if (isPlantSupervisorCreatingUser && !currentUserPlantId) {
+      setErrors((prev) => ({ ...prev, plant_id: "Supervisor plant is unavailable" }))
+      return
+    }
+
+    if (isPlantSupervisorEditingUser) {
+      if (!lockedEditRoleId) {
+        setErrors((prev) => ({ ...prev, role_id: "Role is unavailable" }))
+        return
+      }
+
+      if (showPlantField && !lockedEditPlantId) {
+        setErrors((prev) => ({ ...prev, plant_id: "Plant is unavailable" }))
+        return
+      }
+    }
 
     if (!roleId) {
       setErrors((prev) => ({ ...prev, role_id: "Role is required" }))
@@ -469,7 +645,7 @@ export function UserFormPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className={`grid ${isEditing ? "grid-cols-1" : "grid-cols-2"} gap-4`}>
           <div className="space-y-1.5">
             <Label htmlFor="email">
               Email ID <span className="text-destructive">*</span>
@@ -487,22 +663,24 @@ export function UserFormPage() {
               <p className="text-xs text-destructive">{errors.email}</p>
             )}
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="password">
-              Password {!isEditing && <span className="text-destructive">*</span>}
-            </Label>
-            <Input
-              id="password"
-              type="password"
-              placeholder={isEditing ? "Leave blank to keep existing password" : "Enter password"}
-              value={formData.password}
-              onChange={(e) => handleFieldChange("password", e.target.value)}
-              aria-invalid={!!errors.password}
-            />
-            {errors.password && (
-              <p className="text-xs text-destructive">{errors.password}</p>
-            )}
-          </div>
+          {!isEditing && (
+            <div className="space-y-1.5">
+              <Label htmlFor="password">
+                Password <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="password"
+                type="password"
+                placeholder="Enter password"
+                value={formData.password}
+                onChange={(e) => handleFieldChange("password", e.target.value)}
+                aria-invalid={!!errors.password}
+              />
+              {errors.password && (
+                <p className="text-xs text-destructive">{errors.password}</p>
+              )}
+            </div>
+          )}
         </div>
 
         <Separator />
@@ -513,9 +691,10 @@ export function UserFormPage() {
               Role <span className="text-destructive">*</span>
             </Label>
             <Select
-              key={`role-${formData.role_id}-${roleOptions.length}`}
+              key={`role-${formData.role_id}-${effectiveRoleOptions.length}`}
               value={formData.role_id || undefined}
               onValueChange={(value) => handleFieldChange("role_id", value)}
+              disabled={isRolePlantReadOnly}
             >
               <SelectTrigger id="role" className="w-full" aria-invalid={!!errors.role_id}>
                 <SelectValue placeholder="Select a role">
@@ -523,13 +702,18 @@ export function UserFormPage() {
                 </SelectValue>
               </SelectTrigger>
               <SelectContent>
-                {roleOptions.map((role) => (
+                {effectiveRoleOptions.map((role) => (
                   <SelectItem key={role.id} value={role.id}>
                     {role.role}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
+            {isRolePlantReadOnly && (
+              <p className="text-xs text-muted-foreground">
+                Role is read-only for plant supervisor users.
+              </p>
+            )}
             {errors.role_id && (
               <p className="text-xs text-destructive">{errors.role_id}</p>
             )}
@@ -541,9 +725,10 @@ export function UserFormPage() {
                 Plant <span className="text-destructive">*</span>
               </Label>
               <Select
-                key={`plant-${formData.plant_id}-${plantOptions.length}`}
+                key={`plant-${formData.plant_id}-${effectivePlantOptions.length}`}
                 value={formData.plant_id || undefined}
                 onValueChange={(value) => handleFieldChange("plant_id", value)}
+                disabled={isRolePlantReadOnly}
               >
                 <SelectTrigger id="plant-id" className="w-full" aria-invalid={!!errors.plant_id}>
                   <SelectValue placeholder="Select a plant">
@@ -551,13 +736,18 @@ export function UserFormPage() {
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  {plantOptions.map((plant) => (
+                  {effectivePlantOptions.map((plant) => (
                     <SelectItem key={plant.id} value={plant.id}>
                       {plant.plant_name}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
+              {isRolePlantReadOnly && (
+                <p className="text-xs text-muted-foreground">
+                  Plant is read-only for plant supervisor users.
+                </p>
+              )}
               {errors.plant_id && (
                 <p className="text-xs text-destructive">{errors.plant_id}</p>
               )}

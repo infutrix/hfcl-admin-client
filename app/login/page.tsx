@@ -34,7 +34,7 @@ export default function LoginPage() {
             and end-to-end QC traceability — built for HFCL manufacturing.
           </p>
           {/* Stat Cards */}
-          <div className="flex gap-3 pt-2">
+          {/* <div className="flex gap-3 pt-2">
             <div className="flex flex-col items-start gap-1 border border-white/20 rounded-lg px-4 py-3 bg-white/8">
               <BarChart2 size={18} className="text-white/80" />
               <span className="text-xs font-semibold">3 Plants</span>
@@ -47,12 +47,12 @@ export default function LoginPage() {
               <ShieldCheck size={18} className="text-white/80" />
               <span className="text-xs font-semibold">RBAC</span>
             </div>
-          </div>
+          </div> */}
         </div>
 
         {/* Footer */}
         <p className="text-white/40 text-xs">
-          © 2026 HFCL Limited · Optical Fiber Cable Division
+          {/* © 2026 HFCL Limited  */}
         </p>
       </div>
 

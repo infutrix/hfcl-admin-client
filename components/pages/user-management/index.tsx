@@ -27,6 +27,7 @@ import {
   PowerIcon,
   PowerOffIcon,
   Trash2Icon,
+  AlertTriangleIcon,
 } from "lucide-react"
 
 import type { User } from "@/lib/schema/user-dummy.schema"
@@ -37,6 +38,14 @@ import { useDeleteUser, useUpdateUser, useUserRoles, useUsers } from "@/lib/hook
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ErrorState } from "@/components/ui/error-state"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -179,6 +188,63 @@ function RowActions({ user, onView, onEdit, onToggleStatus, onDelete }: RowActio
 
 type StatusFilter = "all" | "active" | "inactive"
 
+type SessionUser = {
+  role_id?: unknown
+  role_name?: unknown
+  role_identifier?: unknown
+}
+
+function parseSessionUserFromCookie(): SessionUser | null {
+  if (typeof document === "undefined") return null
+
+  const userCookie = document.cookie
+    .split("; ")
+    .find((cookie) => cookie.startsWith("user="))
+
+  if (!userCookie) return null
+
+  const encodedValue = userCookie.slice("user=".length)
+
+  try {
+    return JSON.parse(decodeURIComponent(encodedValue)) as SessionUser
+  } catch {
+    return null
+  }
+}
+
+function normalizeText(value: unknown): string {
+  return typeof value === "string" ? value.trim() : ""
+}
+
+function normalizeNumericString(value: unknown): string {
+  if (typeof value === "number" && Number.isFinite(value) && value > 0) {
+    return String(value)
+  }
+
+  if (typeof value === "string") {
+    const parsed = Number(value)
+    if (Number.isFinite(parsed) && parsed > 0) {
+      return String(parsed)
+    }
+  }
+
+  return ""
+}
+
+function getStoredPlantId(): string {
+  if (typeof window === "undefined") return ""
+  return normalizeNumericString(window.localStorage.getItem("plant_id"))
+}
+
+function isPlantSupervisorSession(user: SessionUser | null): boolean {
+  if (!user) return false
+
+  const roleName = normalizeText(user.role_name).toLowerCase()
+  const roleIdentifier = normalizeText(user.role_identifier).toLowerCase()
+
+  return roleName === "plant supervisor" || roleIdentifier === "plant_supervisor"
+}
+
 // ─── Summary card ─────────────────────────────────────────────────────────────
 
 function SummaryCard({
@@ -208,6 +274,12 @@ function SummaryCard({
 
 export default function UserManagement() {
   const router = useRouter()
+  const sessionUser = useMemo(() => parseSessionUserFromCookie(), [])
+  const currentUserPlantId = useMemo(() => getStoredPlantId(), [])
+  const isPlantSupervisor = useMemo(
+    () => isPlantSupervisorSession(sessionUser),
+    [sessionUser]
+  )
   const {
     data: apiUsers = [],
     isLoading: isUsersLoading,
@@ -235,6 +307,7 @@ export default function UserManagement() {
   const [searchQuery, setSearchQuery] = useState("")
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all")
   const [sorting, setSorting] = useState<SortingState>([])
+  const [userToDelete, setUserToDelete] = useState<User | null>(null)
 
   const isLoading = isUsersLoading || isRolesLoading || isPlantsLoading
   const isError = isUsersError || isRolesError || isPlantsError
@@ -275,9 +348,18 @@ export default function UserManagement() {
 
   // ── Filtered data ──────────────────────────────────────────────────────────
 
+  const scopedUsers = useMemo(() => {
+    if (!isPlantSupervisor) return users
+    if (!currentUserPlantId) return []
+
+    return users.filter(
+      (user) => normalizeNumericString(user.plant_id) === currentUserPlantId
+    )
+  }, [isPlantSupervisor, currentUserPlantId, users])
+
   const filteredUsers = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
-    return users.filter((user) => {
+    return scopedUsers.filter((user) => {
       const matchesSearch =
         !q ||
         `${user.first_name} ${user.last_name}`.toLowerCase().includes(q) ||
@@ -288,7 +370,7 @@ export default function UserManagement() {
         statusFilter === "all" || user.status === statusFilter
       return matchesSearch && matchesStatus
     })
-  }, [users, searchQuery, statusFilter, getUserPlantLabel])
+  }, [scopedUsers, searchQuery, statusFilter, getUserPlantLabel])
 
   // ── Handlers ───────────────────────────────────────────────────────────────
 
@@ -341,18 +423,21 @@ export default function UserManagement() {
       return
     }
 
-    toast.warning(`Delete "${user.first_name} ${user.last_name}"?`, {
-      description: "This action cannot be undone.",
-      action: {
-        label: "Delete",
-        onClick: () => {
-          deleteUserMutation.mutate(userId)
-        },
-      },
-      cancel: {
-        label: "Cancel",
-        onClick: () => {},
-      },
+    setUserToDelete(user)
+  }
+
+  function confirmDelete() {
+    if (!userToDelete) return
+
+    const userId = getRouteUserId(userToDelete)
+    if (!userId) {
+      toast.error("Unable to delete user because this record has an invalid ID.")
+      setUserToDelete(null)
+      return
+    }
+
+    deleteUserMutation.mutate(userId, {
+      onSuccess: () => setUserToDelete(null),
     })
   }
 
@@ -437,9 +522,9 @@ export default function UserManagement() {
   const fromRow = pageIndex * pageSize + 1
   const toRow = Math.min((pageIndex + 1) * pageSize, totalRows)
 
-  const totalUsers = users.length
-  const activeUsers = users.filter((u) => u.status === "active").length
-  const inactiveUsers = users.filter((u) => u.status === "inactive").length
+  const totalUsers = scopedUsers.length
+  const activeUsers = scopedUsers.filter((u) => u.status === "active").length
+  const inactiveUsers = scopedUsers.filter((u) => u.status === "inactive").length
 
   if (isLoading) {
     return <LoadingState title="Loading users" description="Fetching users, roles, and plants..." />
@@ -469,10 +554,10 @@ export default function UserManagement() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" disabled>
+          {/* <Button variant="outline" disabled>
             <DownloadIcon />
             Export CSV
-          </Button>
+          </Button> */}
           <Button onClick={handleAddNew}>
             <PlusIcon />
             Add User
@@ -516,7 +601,7 @@ export default function UserManagement() {
       </div>
 
       {/* Table */}
-      <div className="rounded-2xl border border-border/60 overflow-hidden">
+      <div className="rounded-xl border border-border/60 overflow-hidden">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((hg) => (
@@ -598,6 +683,46 @@ export default function UserManagement() {
           </Button>
         </div>
       </div>
+
+      {/* Delete confirmation modal */}
+      <Dialog
+        open={!!userToDelete}
+        onOpenChange={(open) => {
+          if (!open) setUserToDelete(null)
+        }}
+      >
+        <DialogContent showCloseButton={false}>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <AlertTriangleIcon className="size-4 text-amber-500" />
+              Delete User
+            </DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete{" "}
+              <span className="font-medium text-foreground">
+                &quot;{userToDelete ? `${userToDelete.first_name} ${userToDelete.last_name}` : ""}&quot;
+              </span>
+              ? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setUserToDelete(null)}
+              disabled={deleteUserMutation.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={confirmDelete}
+              disabled={deleteUserMutation.isPending}
+            >
+              {deleteUserMutation.isPending ? "Deleting…" : "Delete"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

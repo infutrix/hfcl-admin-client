@@ -2,6 +2,7 @@ import { cookies } from "next/headers"
 import { NextRequest, NextResponse } from "next/server"
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_API_URL!
+const NO_ACCESS_ROLE_ID = 1
 
 export async function POST(req: NextRequest) {
   let body: unknown
@@ -48,8 +49,25 @@ export async function POST(req: NextRequest) {
     )
   }
 
+  const roleId =
+    typeof parsed.user === "object" &&
+    parsed.user !== null &&
+    "role_id" in parsed.user &&
+    typeof (parsed.user as { role_id?: unknown }).role_id === "number"
+      ? (parsed.user as { role_id: number }).role_id
+      : null
+
   const cookieStore = await cookies()
   const isProd = process.env.NODE_ENV === "production"
+
+  if (roleId === NO_ACCESS_ROLE_ID) {
+    cookieStore.delete("access_token")
+    cookieStore.delete("user")
+    return NextResponse.json(
+      { message: "Unauthorized" },
+      { status: 403 }
+    )
+  }
 
   // HTTP-only cookie — not accessible to JavaScript
   cookieStore.set("access_token", parsed.access_token, {

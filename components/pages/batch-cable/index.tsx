@@ -80,7 +80,7 @@ function RowActions({ profile, onView }: RowActionsProps) {
   )
 }
 
-const BatchCable = () => {
+const BatchCable = ({ isDashboard }: { isDashboard?: boolean }) => {
   const router = useRouter()
   const { data: profiles = [], isLoading, isError, error, refetch } = useBatchCableProfiles()
   const [searchQuery, setSearchQuery] = useState("")
@@ -222,47 +222,54 @@ const BatchCable = () => {
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-xl font-semibold">Batch Cable Profiles</h1>
-        <p className="mt-0.5 text-sm text-muted-foreground">
-          Track mapped batch, cable, customer, stage and OTDR configuration details
-        </p>
-      </div>
-
-      <div className="grid grid-cols-3 gap-4">
-        <SummaryCard label="Total Records" value={profiles.length} />
-        <SummaryCard label="Active" value={profiles.filter((profile) => profile.status === true).length} highlight="green" />
-        <SummaryCard label="Inactive" value={profiles.filter((profile) => profile.status === false).length} />
-      </div>
-
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative max-w-xs min-w-48 flex-1">
-          <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder="Search by batch, profile, type, stage, customer..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9"
-          />
+      {
+        !isDashboard && (
+          <div>
+            <h1 className="text-xl font-semibold">Batch Cable Profiles</h1>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              Track mapped batch, cable, customer, stage and OTDR configuration details
+            </p>
+          </div>
+        )
+      }
+      {!isDashboard && (
+        <div className="grid grid-cols-3 gap-4">
+          <SummaryCard label="Total Records" value={profiles.length} />
+          <SummaryCard label="Active" value={profiles.filter((profile) => profile.status === true).length} highlight="green" />
+          <SummaryCard label="Inactive" value={profiles.filter((profile) => profile.status === false).length} />
         </div>
-        <div className="flex items-center gap-1 rounded-full border border-border/60 p-1">
-          {(["all", "active", "inactive"] as StatusFilter[]).map((filter) => (
-            <button
-              key={filter}
-              onClick={() => setStatusFilter(filter)}
-              className={`rounded-full px-3 py-1 text-sm font-medium capitalize transition-colors ${
-                statusFilter === filter
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {filter}
-            </button>
-          ))}
-        </div>
-      </div>
+      )}
 
-      <div className="overflow-hidden rounded-2xl border border-border/60">
+      {!isDashboard && (
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative max-w-xs min-w-48 flex-1">
+            <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              placeholder="Search by batch, profile, type, stage, customer..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-9"
+            />
+          </div>
+          <div className="flex items-center gap-1 rounded-full border border-border/60 p-1">
+            {(["all", "active", "inactive"] as StatusFilter[]).map((filter) => (
+              <button
+                key={filter}
+                onClick={() => setStatusFilter(filter)}
+                className={`rounded-full px-3 py-1 text-sm font-medium capitalize transition-colors ${statusFilter === filter
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                  }`}
+              >
+                {filter}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+
+      <div className="overflow-hidden rounded-xl border border-border/60">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (

@@ -18,7 +18,6 @@ import {
   FactoryIcon,
   RadioTowerIcon,
   UsersIcon,
-  Building2Icon,
   Cable,
   Boxes,
   Layers3,
@@ -26,6 +25,9 @@ import {
 } from "lucide-react"
 import Image from "next/image"
 import type { LoginResponse } from "@/lib/schema/auth.schema"
+
+const ADMIN_ROLE_ID = 4
+const PLANT_OPERATOR_ROLE_ID = 3
 
 const navOverview = [
   {
@@ -50,11 +52,6 @@ const navAdmin = [
     title: "Users",
     url: "/user-management",
     icon: <UsersIcon />,
-  },
-  {
-    title: "Customers",
-    url: "/customer-management",
-    icon: <Building2Icon />,
   },
   // {
   //   title: "Batches",
@@ -89,7 +86,7 @@ const cableAdmin = [
 
 const sessionManagement = [
   {
-    title: "Batch Cable",
+    title: "Batch Session",
     url: "/batch-cable",
     icon: <Layers3 />,
   },
@@ -99,6 +96,19 @@ export function AppSidebar({
   user,
   ...props
 }: React.ComponentProps<typeof Sidebar> & { user: LoginResponse["user"] | null }) {
+  const roleId = user?.role_id
+  const isAdmin = roleId === ADMIN_ROLE_ID
+  const isPlantOperator = roleId === PLANT_OPERATOR_ROLE_ID
+
+  const overviewItems = navOverview
+  const administrationItems = isPlantOperator
+    ? navAdmin.filter((item) => item.url === "/user-management")
+    : navAdmin
+  const cableManagementItems = isAdmin ? cableAdmin : []
+  const sessionManagementItems = isPlantOperator
+    ? sessionManagement.filter((item) => item.url === "/batch-cable")
+    : sessionManagement
+
   return (
     <Sidebar collapsible="offcanvas" {...props}>
       <SidebarHeader>
@@ -121,10 +131,10 @@ export function AppSidebar({
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        <NavMain items={navOverview} label="Overview" />
-        <NavMain items={navAdmin} label="Administration" />
-        <NavMain items={cableAdmin} label="Cable Management" />
-        <NavMain items={sessionManagement} label="Session Management" />
+        {overviewItems.length > 0 && <NavMain items={overviewItems} label="Overview" />}
+        {administrationItems.length > 0 && <NavMain items={administrationItems} label="Administration" />}
+        {cableManagementItems.length > 0 && <NavMain items={cableManagementItems} label="Cable Management" />}
+        {sessionManagementItems.length > 0 && <NavMain items={sessionManagementItems} label="Session Management" />}
       </SidebarContent>
       <SidebarFooter>
         {user && <NavUser user={user} />}
