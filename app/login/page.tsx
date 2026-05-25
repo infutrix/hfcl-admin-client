@@ -1,6 +1,11 @@
 import { LoginForm } from "@/components/login-form"
 import { BarChart2, Activity, ShieldCheck } from "lucide-react"
 import Image from "next/image"
+import { Suspense } from "react"
+
+function LoginFormFallback() {
+  return <div className="h-[520px] animate-pulse rounded-xl bg-white" />
+}
 
 export default function LoginPage() {
   return (
@@ -59,7 +64,9 @@ export default function LoginPage() {
       {/* Right Panel */}
       <div className="flex flex-1 flex-col items-center justify-center bg-gray-50 p-6 md:p-10">
         <div className="w-full max-w-md">
-          <LoginForm />
+          <Suspense fallback={<LoginFormFallback />}>
+            <LoginForm />
+          </Suspense>
         </div>
       </div>
     </div>
