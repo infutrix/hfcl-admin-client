@@ -12,7 +12,7 @@ import {
   ChevronRightIcon,
 } from "lucide-react"
 
-import type { CableProfile } from "@/lib/schema/cable-profile.schema"
+import type { CableProfile, CableProfileAttribute, CableProfileColor } from "@/lib/schema/cable-profile.schema"
 import { getErrorMessage } from "@/lib/helper/apiClient"
 import {
   useCableProfile,
@@ -65,6 +65,74 @@ function DetailItem({
       <p className={`text-sm font-medium ${mono ? "font-mono" : ""}`}>{value}</p>
     </div>
   )
+}
+
+function deriveAttributesFromColorProfile(colorProfile: CableProfileColor): CableProfileAttribute[] {
+  const rows: CableProfileAttribute[] = []
+
+  if (colorProfile.strandCount && colorProfile.strandColors?.length) {
+    rows.push({
+      attribute_name: "Strand",
+      attribute_color_count: colorProfile.strandCount,
+      attribute_colors: colorProfile.strandColors.join(", "),
+      attribute_markings: false,
+      attribute_marking_value: "",
+    })
+  }
+
+  if (colorProfile.ribbonCount) {
+    rows.push({
+      attribute_name: "Ribbon",
+      attribute_color_count: 0,
+      attribute_colors: `Count: ${colorProfile.ribbonCount}`,
+      attribute_markings: false,
+      attribute_marking_value: "",
+    })
+  }
+
+  if (colorProfile.tubeCount) {
+    const innerLayer = colorProfile.tubeColors?.innerLayer ?? []
+    const outerLayer = colorProfile.tubeColors?.outerLayer ?? []
+    const tubeColors = [...innerLayer, ...outerLayer]
+
+    rows.push({
+      attribute_name: "Tube",
+      attribute_color_count: tubeColors.length,
+      attribute_colors: tubeColors.join(", "),
+      attribute_markings: false,
+      attribute_marking_value: "",
+    })
+  }
+
+  if (colorProfile.fiberCount && colorProfile.fiberColors?.length) {
+    rows.push({
+      attribute_name: "Fiber",
+      attribute_color_count: colorProfile.fiberCount,
+      attribute_colors: colorProfile.fiberColors.join(", "),
+      attribute_markings: false,
+      attribute_marking_value: "",
+    })
+  }
+
+  return rows
+}
+
+function getDisplayAttributes(profile: CableProfile): CableProfileAttribute[] {
+  if (profile.attributes?.length) return profile.attributes
+
+  const colorProfile = (profile as CableProfile & { colorProfile?: CableProfileColor }).colorProfile
+  return colorProfile ? deriveAttributesFromColorProfile(colorProfile) : []
+}
+
+function normalizeAttributeName(value: string): string {
+  return value.trim().toLowerCase().replace(/[^a-z0-9]/g, "")
+}
+
+function parseColorEntries(value: string): string[] {
+  return value
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean)
 }
 
 function parseRibbonAttributeMeta(value?: string | null): { count: string } | null {
@@ -208,28 +276,80 @@ export function CableProfileViewPage({ profileId }: { profileId: string }) {
       <div className="rounded-2xl border border-border/60 bg-card p-5 space-y-4">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Attributes</h2>
         <Separator />
-        <div className="space-y-3">
-          {(currentProfile.attributes ?? []).map((attribute, index) => {
-            const isRibbonAttribute = attribute.attribute_name.trim().toLowerCase() === "ribbon"
+        <div className="space-y-4">
+          {getDisplayAttributes(currentProfile).map((attribute, index) => {
+            const hasColorCount = attribute.attribute_color_count > 0
+            const showMarkingValue = attribute.attribute_markings
+            const isRibbonAttribute = normalizeAttributeName(attribute.attribute_name) === "ribbon"
             const ribbonMeta = isRibbonAttribute ? parseRibbonAttributeMeta(attribute.attribute_colors) : null
+            const detailFieldCount = (hasColorCount ? 1 : 0) + (showMarkingValue ? 1 : 0)
+            const colorGroups = attribute.attribute_colors
+              ? [{ label: "", colors: parseColorEntries(attribute.attribute_colors) }]
+              : []
 
             return (
               <div key={`${attribute.attribute_name}-${index}`} className="rounded-xl border border-border/60 p-4 space-y-3">
-                <p className="text-sm font-medium">{attribute.attribute_name}</p>
-
-                {ribbonMeta ? (
-                  <div className="grid grid-cols-1 gap-3">
-                    <div className="space-y-1.5">
-                      <Label>Count</Label>
-                      <Input value={ribbonMeta.count} readOnly />
+                <div className="space-y-1.5">
+                  {hasColorCount ? (
+                    <>
+                      <Label>{attribute.attribute_name} Color Count</Label>
+                      <Input type="number" value={attribute.attribute_color_count} readOnly />
+                    </>
+                  ) : (
+                    <div className="space-y-1">
+                      <p className="text-sm font-medium">{attribute.attribute_name}</p>
+                      {ribbonMeta ? (
+                        <div className="grid grid-cols-1 gap-3 pt-1">
+                          <div className="space-y-1.5">
+                            <Label>Count</Label>
+                            <Input value={ribbonMeta.count} readOnly />
+                          </div>
+                        </div>
+                      ) : attribute.attribute_colors ? (
+                        <p className="text-xs text-muted-foreground">{attribute.attribute_colors}</p>
+                      ) : null}
                     </div>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-4 gap-4 text-sm">
-                    <span>Count: {attribute.attribute_color_count}</span>
-                    <span>{attribute.attribute_markings ? "Markings: Yes" : "Markings: No"}</span>
-                    <span className="truncate">{attribute.attribute_colors ?? "-"}</span>
-                    <span>{attribute.attribute_marking_value ?? "-"}</span>
+                  )}
+                </div>
+
+                {detailFieldCount > 0 && (
+                  <div className={`grid ${detailFieldCount > 1 ? "grid-cols-2" : "grid-cols-1"} gap-4`}>
+                    {hasColorCount && (
+                      <div className="space-y-1.5">
+                        <Label>Colors</Label>
+                        <div className="rounded-md border border-border/60 bg-muted/25 p-3">
+                          <div className="max-h-40 space-y-3 overflow-y-auto pr-1">
+                            {colorGroups.map((group, groupIndex) => (
+                              <div key={`${attribute.attribute_name}-group-${group.label || groupIndex}`} className="space-y-1.5">
+                                {group.label ? (
+                                  <p className="text-xs font-medium text-muted-foreground">{group.label}</p>
+                                ) : null}
+                                <div className="flex flex-wrap gap-1.5">
+                                  {group.colors.map((color, colorIndex) => (
+                                    <span
+                                      key={`${attribute.attribute_name}-${group.label || "default"}-${color}-${colorIndex}`}
+                                      className="inline-flex items-center rounded-md border border-border/70 bg-background px-2 py-1 text-xs"
+                                    >
+                                      {color}
+                                    </span>
+                                  ))}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          Expected up to {attribute.attribute_color_count} color entries.
+                        </p>
+                      </div>
+                    )}
+
+                    {showMarkingValue && (
+                      <div className="space-y-1.5">
+                        <Label>Marking Value</Label>
+                        <Input value={attribute.attribute_marking_value ?? ""} readOnly />
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

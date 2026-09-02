@@ -328,6 +328,7 @@ function extractAttributes(profile: CableProfile): CableProfileAttribute[] {
 function toFormState(profile: CableProfile): CableProfileFormState {
   const rawProfile = profile as CableProfile & {
     profile_key_value?: string
+    colorProfile?: CableProfileColor
     data?: {
       profile_key_value?: string
       cable_type_id?: number | string
@@ -339,6 +340,7 @@ function toFormState(profile: CableProfile): CableProfileFormState {
       wavelength_configs?: CableProfileWavelengthConfig[]
       wavelengthConfigs?: CableProfileWavelengthConfig[]
       configs?: CableProfileWavelengthConfig[]
+      colorProfile?: CableProfileColor
     }
     cable_type_id?: number | string
     cableTypeId?: number | string
@@ -365,12 +367,17 @@ function toFormState(profile: CableProfile): CableProfileFormState {
 
   const profileWavelengthConfigs = extractWavelengthConfigs(profile)
   const profileAttributes = extractAttributes(profile)
+  const profileColorProfile = rawProfile.colorProfile ?? rawProfile.data?.colorProfile
 
   return {
     cable_profile_name: profile.cable_profile_name,
     profile_key_value: rawProfile.profile_key_value ?? rawProfile.data?.profile_key_value ?? profile.cable_profile_name,
     cable_type_id: String(profileCableTypeId),
-    attributes: profileAttributes.length ? profileAttributes.map(toAttributeInput) : [{ ...EMPTY_ATTRIBUTE }],
+    attributes: profileAttributes.length
+      ? profileAttributes.map(toAttributeInput)
+      : profileColorProfile
+        ? toTemplateAttributesFromProfile(profileColorProfile)
+        : [{ ...EMPTY_ATTRIBUTE }],
     wavelength_configs: profileWavelengthConfigs.length
       ? profileWavelengthConfigs.map(toWavelengthConfigInput)
       : [{ ...EMPTY_WAVELENGTH_CONFIG }],
@@ -655,8 +662,27 @@ export function CableProfileFormPage({ profileId }: { profileId?: string }) {
   const [formData, setFormData] = useState<CableProfileFormState>(EMPTY_FORM)
   const [formError, setFormError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  const [prefilledProfileId, setPrefilledProfileId] = useState<string | undefined>(undefined)
+  const [syncedTemplateAutoSelectKey, setSyncedTemplateAutoSelectKey] = useState<string>("")
 
-  const profileColorTemplates = profileColorsResponse?.profiles ?? []
+  if (isEditing && profile && prefilledProfileId !== profileId) {
+    setPrefilledProfileId(profileId)
+
+    const initialFormState = toFormState(profile)
+    const hasBlankWavelengthId = initialFormState.wavelength_configs.some((config) => !config.wavelength_id)
+    const fallbackRows = hasBlankWavelengthId
+      ? extractWavelengthConfigs(profile).map(toWavelengthConfigInput)
+      : []
+
+    setFormData(
+      fallbackRows.length ? { ...initialFormState, wavelength_configs: fallbackRows } : initialFormState
+    )
+  }
+
+  const profileColorTemplates = useMemo(
+    () => profileColorsResponse?.profiles ?? [],
+    [profileColorsResponse]
+  )
   const cableTypeOptions = useMemo(
     () =>
       cableTypes
@@ -672,52 +698,18 @@ export function CableProfileFormPage({ profileId }: { profileId?: string }) {
     return fieldErrors[path]
   }
 
-  useEffect(() => {
-    if (!isEditing || !profile) return
-    setFormData(toFormState(profile))
-  }, [isEditing, profile])
+  if (cableTypeOptions.length > 0) {
+    const hasValidCableType = cableTypeOptions.some((cableType) => cableType.id === formData.cable_type_id)
 
-  useEffect(() => {
-    if (!isEditing || !profile) return
+    if (!hasValidCableType) {
+      const resolvedCableTypeId =
+        (isEditing && profile && resolveProfileCableTypeId(profile, cableTypeOptions)) || cableTypeOptions[0].id
 
-    const fallbackRows = extractWavelengthConfigs(profile).map(toWavelengthConfigInput)
-    if (!fallbackRows.length) return
-
-    setFormData((prev) => {
-      const hasBlankWavelengthId = prev.wavelength_configs.some((config) => !config.wavelength_id)
-      if (!hasBlankWavelengthId) return prev
-
-      return {
-        ...prev,
-        wavelength_configs: fallbackRows,
+      if (resolvedCableTypeId !== formData.cable_type_id) {
+        setFormData((prev) => ({ ...prev, cable_type_id: resolvedCableTypeId }))
       }
-    })
-  }, [isEditing, profile])
-
-  useEffect(() => {
-    if (!cableTypeOptions.length) return
-
-    setFormData((prev) => {
-      const hasValidCableType = cableTypeOptions.some((cableType) => cableType.id === prev.cable_type_id)
-
-      if (hasValidCableType) return prev
-
-      if (isEditing && profile) {
-        const resolved = resolveProfileCableTypeId(profile, cableTypeOptions)
-        if (resolved) {
-          return {
-            ...prev,
-            cable_type_id: resolved,
-          }
-        }
-      }
-
-      return {
-        ...prev,
-        cable_type_id: cableTypeOptions[0].id,
-      }
-    })
-  }, [cableTypeOptions, isEditing, profile])
+    }
+  }
 
   const wavelengthOptions = useMemo(
     () => {
@@ -837,8 +829,10 @@ export function CableProfileFormPage({ profileId }: { profileId?: string }) {
     }
   }, [wavelengthOptions])
 
-  useEffect(() => {
-    if (isEditing || !formData.cable_type_id) return
+  const templateAutoSelectKey = `${formData.cable_type_id}::${profileColorsResponse ? "loaded" : "loading"}`
+
+  if (!isEditing && formData.cable_type_id && syncedTemplateAutoSelectKey !== templateAutoSelectKey) {
+    setSyncedTemplateAutoSelectKey(templateAutoSelectKey)
 
     const firstTemplate = availableProfileTemplates[0]
 
@@ -848,27 +842,20 @@ export function CableProfileFormPage({ profileId }: { profileId?: string }) {
         (template) => template.profile_key_value === formData.profile_key_value
       )
 
-    if (hasValidSelectedTemplate) return
-
-    if (!firstTemplate) {
-      setFormData((prev) => ({
-        ...prev,
-        cable_profile_name: "",
-        profile_key_value: "",
-        attributes: [{ ...EMPTY_ATTRIBUTE }],
-        wavelength_configs: [{ ...defaultCreateWavelengthConfig }],
-      }))
-      return
+    if (!hasValidSelectedTemplate) {
+      if (!firstTemplate) {
+        setFormData((prev) => ({
+          ...prev,
+          cable_profile_name: "",
+          profile_key_value: "",
+          attributes: [{ ...EMPTY_ATTRIBUTE }],
+          wavelength_configs: [{ ...defaultCreateWavelengthConfig }],
+        }))
+      } else {
+        handleCreateProfileTemplateSelect(firstTemplate.profile_key_value)
+      }
     }
-
-    handleCreateProfileTemplateSelect(firstTemplate.profile_key_value)
-  }, [
-    isEditing,
-    formData.cable_type_id,
-    formData.profile_key_value,
-    availableProfileTemplates,
-    defaultCreateWavelengthConfig,
-  ])
+  }
 
   function handleCreateProfileTemplateSelect(profileKeyValue: string) {
     const selectedTemplate = availableProfileTemplates.find(

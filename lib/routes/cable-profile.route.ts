@@ -13,7 +13,9 @@ export default class CableProfileRoute {
 	}
 
 	static async getById(id: number | string): Promise<CableProfile> {
-		return api.get<CableProfile>(`/cable-profiles/${id}`)
+		const response = await api.get<CableProfile>(`/cable-profiles/${id}`)
+		console.log(`[CableProfileRoute.getById] GET /cable-profiles/${id}`, response)
+		return response
 	}
 
 	static async getProfileColors(): Promise<CableProfileColorsResponse> {
