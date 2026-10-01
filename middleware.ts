@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server"
 const PUBLIC_PATHS = ["/login"]
 const ADMIN_ROLE_ID = 4
 const PLANT_OPERATOR_ROLE_ID = 3
-const PLANT_OPERATOR_ALLOWED_PATHS = ["/", "/user-management", "/batch-cable", "/setting"]
+const PLANT_OPERATOR_ALLOWED_PATHS = ["/", "/user-management", "/batch-cable", "/setting", "/reports"]
 
 type SessionUser = {
   role_id?: number

@@ -69,3 +69,12 @@ export const dashboardKeys = {
   all: ["dashboard"] as const,
   summary: (roleId: number | string) => [...dashboardKeys.all, "summary", roleId] as const,
 }
+export const reportKeys = {
+  all: ["reports"] as const,
+  filters: () => [...reportKeys.all, "filters"] as const,
+  testing: (params: object) => [...reportKeys.all, "testing", params] as const,
+  employees: (params: object) => [...reportKeys.all, "employees", params] as const,
+  batches: (params: object) => [...reportKeys.all, "batches", params] as const,
+  batchSession: (id: number | string) => [...reportKeys.all, "batch-session", id] as const,
+  live: (plantId: number | string) => [...reportKeys.all, "live", plantId] as const,
+}

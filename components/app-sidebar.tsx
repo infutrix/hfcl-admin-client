@@ -22,6 +22,11 @@ import {
   Boxes,
   Layers3,
   Waves,
+  ActivityIcon,
+  ChartColumnIcon,
+  Grid3x3Icon,
+  UserCheckIcon,
+  GaugeIcon,
 } from "lucide-react"
 import Image from "next/image"
 import type { LoginResponse } from "@/lib/schema/auth.schema"
@@ -92,6 +97,34 @@ const sessionManagement = [
   },
 ]
 
+const navReports = [
+  {
+    title: "Live Testing Status",
+    url: "/reports/live",
+    icon: <ActivityIcon />,
+  },
+  {
+    title: "Testing Report",
+    url: "/reports/testing",
+    icon: <ChartColumnIcon />,
+  },
+  {
+    title: "Batch Report",
+    url: "/reports/batches",
+    icon: <Grid3x3Icon />,
+  },
+  {
+    title: "Employee Report",
+    url: "/reports/employees",
+    icon: <UserCheckIcon />,
+  },
+  {
+    title: "Employee Efficiency",
+    url: "/reports/efficiency",
+    icon: <GaugeIcon />,
+  },
+]
+
 export function AppSidebar({
   user,
   ...props
@@ -100,7 +133,7 @@ export function AppSidebar({
   const isAdmin = roleId === ADMIN_ROLE_ID
   const isPlantOperator = roleId === PLANT_OPERATOR_ROLE_ID
 
-  const overviewItems = navOverview
+  const overviewItems = isAdmin || isPlantOperator ? [...navOverview, ...navReports] : navOverview
   const administrationItems = isPlantOperator
     ? navAdmin.filter((item) => item.url === "/user-management")
     : navAdmin
