@@ -8,6 +8,8 @@ import type {
   BatchReportParams,
   BatchSessionReport,
   EmployeeReport,
+  FiberTestHistory,
+  LimitSummary,
   LiveStatus,
   ReportFilters,
   ReportRangeParams,
@@ -61,6 +63,24 @@ export function useBatchSessionReport(id?: number | string): UseQueryResult<Batc
     queryKey: reportKeys.batchSession(id ?? ""),
     queryFn: () => ReportsRoute.getBatchSession(id as number | string),
     enabled: id !== undefined && String(id).length > 0,
+    staleTime: 30 * 1000,
+  })
+}
+
+export function useLimitSummary(params: ReportRangeParams): UseQueryResult<LimitSummary, Error> {
+  return useQuery({
+    queryKey: reportKeys.limitSummary(params),
+    queryFn: () => ReportsRoute.getLimitSummary(params),
+    staleTime: REPORT_STALE_TIME,
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useFiberTestHistory(fiberId: number | null): UseQueryResult<FiberTestHistory, Error> {
+  return useQuery({
+    queryKey: reportKeys.fiberTests(fiberId ?? 0),
+    queryFn: () => ReportsRoute.getFiberTests(fiberId as number),
+    enabled: fiberId !== null,
     staleTime: 30 * 1000,
   })
 }

@@ -11,7 +11,6 @@ import {
   cableProfileUpdateSchema,
   type CableProfileColor,
   type CableProfile,
-  type CableProfileAttribute,
   type CableProfileCreatePayload,
   type CableProfileUpdatePayload,
   type CableProfileWavelengthConfig,
@@ -25,7 +24,6 @@ import {
 } from "@/lib/hooks/use-cable-profiles"
 import { useCableTypes } from "@/lib/hooks/use-cable-types"
 import { useWavelengthConfigs } from "@/lib/hooks/use-wavelengths"
-import { CABLE_TYPES_DATA } from "@/lib/data/cable-types"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
@@ -38,18 +36,17 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
-
-type AttributeInput = {
-  attribute_name: string
-  attribute_color_count: string
-  attribute_colors: string
-  color_groups?: Array<{
-    label: string
-    colors: string[]
-  }>
-  attribute_markings: boolean
-  attribute_marking_value: string
-}
+import {
+  emptyStructure,
+  layoutForCableTypeName,
+  StructureEditor,
+  structureFromColorProfile,
+  suggestProfileKey,
+  toStructurePayload,
+  validateStructureInput,
+  type StructureErrors,
+  type StructureInput,
+} from "./structure-editor"
 
 type WavelengthConfigInput = {
   wavelength_id: string
@@ -64,17 +61,9 @@ type CableProfileFormState = {
   cable_profile_name: string
   profile_key_value: string
   cable_type_id: string
-  attributes: AttributeInput[]
+  structure: StructureInput
   wavelength_configs: WavelengthConfigInput[]
   status: boolean
-}
-
-const EMPTY_ATTRIBUTE: AttributeInput = {
-  attribute_name: "",
-  attribute_color_count: "0",
-  attribute_colors: "",
-  attribute_markings: false,
-  attribute_marking_value: "",
 }
 
 const EMPTY_WAVELENGTH_CONFIG: WavelengthConfigInput = {
@@ -90,19 +79,9 @@ const EMPTY_FORM: CableProfileFormState = {
   cable_profile_name: "",
   profile_key_value: "",
   cable_type_id: "",
-  attributes: [{ ...EMPTY_ATTRIBUTE }],
+  structure: emptyStructure(),
   wavelength_configs: [{ ...EMPTY_WAVELENGTH_CONFIG }],
   status: true,
-}
-
-function toAttributeInput(attribute: CableProfileAttribute): AttributeInput {
-  return {
-    attribute_name: attribute.attribute_name,
-    attribute_color_count: String(attribute.attribute_color_count),
-    attribute_colors: attribute.attribute_colors ?? "",
-    attribute_markings: attribute.attribute_markings,
-    attribute_marking_value: attribute.attribute_marking_value ?? "",
-  }
 }
 
 function toWavelengthConfigInput(config: CableProfileWavelengthConfig): WavelengthConfigInput {
@@ -263,68 +242,6 @@ function extractWavelengthConfigs(profile: CableProfile): CableProfileWavelength
   return []
 }
 
-function extractAttributes(profile: CableProfile): CableProfileAttribute[] {
-  const rawProfile = profile as CableProfile & {
-    data?: Record<string, unknown>
-    attributes?: unknown
-    cable_profile_attributes?: unknown
-  }
-
-  const candidates: unknown[] = [
-    rawProfile.attributes,
-    rawProfile.cable_profile_attributes,
-    rawProfile.data?.attributes,
-    rawProfile.data?.cable_profile_attributes,
-  ]
-
-  function looksLikeAttribute(value: unknown): boolean {
-    if (!value || typeof value !== "object") return false
-    const row = value as Record<string, unknown>
-
-    return (
-      "attribute_name" in row ||
-      "attribute_color_count" in row ||
-      "attribute_colors" in row ||
-      "attribute_markings" in row ||
-      "attribute_marking_value" in row
-    )
-  }
-
-  for (const candidate of candidates) {
-    if (Array.isArray(candidate)) {
-      if (candidate.length === 0 || looksLikeAttribute(candidate[0])) {
-        return candidate as CableProfileAttribute[]
-      }
-    }
-
-    if (candidate && typeof candidate === "object") {
-      const values = Object.values(candidate)
-      if (values.length > 0 && values.every((value) => value && typeof value === "object")) {
-        return values as CableProfileAttribute[]
-      }
-    }
-  }
-
-  const containers: Array<Record<string, unknown>> = []
-  if (rawProfile && typeof rawProfile === "object") {
-    containers.push(rawProfile as unknown as Record<string, unknown>)
-  }
-  if (rawProfile.data && typeof rawProfile.data === "object") {
-    containers.push(rawProfile.data)
-  }
-
-  for (const container of containers) {
-    for (const value of Object.values(container)) {
-      if (!Array.isArray(value) || value.length === 0) continue
-      if (looksLikeAttribute(value[0])) {
-        return value as CableProfileAttribute[]
-      }
-    }
-  }
-
-  return []
-}
-
 function toFormState(profile: CableProfile): CableProfileFormState {
   const rawProfile = profile as CableProfile & {
     profile_key_value?: string
@@ -366,18 +283,13 @@ function toFormState(profile: CableProfile): CableProfileFormState {
     ""
 
   const profileWavelengthConfigs = extractWavelengthConfigs(profile)
-  const profileAttributes = extractAttributes(profile)
   const profileColorProfile = rawProfile.colorProfile ?? rawProfile.data?.colorProfile
 
   return {
     cable_profile_name: profile.cable_profile_name,
     profile_key_value: rawProfile.profile_key_value ?? rawProfile.data?.profile_key_value ?? profile.cable_profile_name,
     cable_type_id: String(profileCableTypeId),
-    attributes: profileAttributes.length
-      ? profileAttributes.map(toAttributeInput)
-      : profileColorProfile
-        ? toTemplateAttributesFromProfile(profileColorProfile)
-        : [{ ...EMPTY_ATTRIBUTE }],
+    structure: profileColorProfile ? structureFromColorProfile(profileColorProfile) : emptyStructure(),
     wavelength_configs: profileWavelengthConfigs.length
       ? profileWavelengthConfigs.map(toWavelengthConfigInput)
       : [{ ...EMPTY_WAVELENGTH_CONFIG }],
@@ -442,75 +354,8 @@ function resolveProfileCableTypeId(
   return matched ? String(matched.id) : ""
 }
 
-function toTemplateAttributes(typeName: string): AttributeInput[] {
-  const matchedType = CABLE_TYPES_DATA.types.find((typeItem) => typeItem.type === typeName)
-  if (!matchedType) {
-    return [{ ...EMPTY_ATTRIBUTE }]
-  }
-
-  return matchedType.attributes.map((attribute) => ({
-    attribute_name: attribute.attribute_name,
-    attribute_color_count: String(attribute.attribute_color_count),
-    attribute_colors: "",
-    attribute_markings: attribute.attribute_markings,
-    attribute_marking_value: "",
-  }))
-}
-
 function normalizeTypeName(value: string): string {
   return value.trim().toLowerCase().replace(/[^a-z0-9]/g, "")
-}
-
-function toTemplateAttributesFromProfile(template: CableProfileColor): AttributeInput[] {
-  const rows: AttributeInput[] = []
-
-  if (template.strandCount && template.strandColors?.length) {
-    rows.push({
-      attribute_name: "Strand",
-      attribute_color_count: String(template.strandCount),
-      attribute_colors: template.strandColors.join(", "),
-      attribute_markings: false,
-      attribute_marking_value: "",
-    })
-  }
-
-  if (template.ribbonCount) {
-    rows.push({
-      attribute_name: "Ribbon",
-      attribute_color_count: "0",
-      attribute_colors: `Count: ${template.ribbonCount}`,
-      attribute_markings: false,
-      attribute_marking_value: "",
-    })
-  }
-
-  if (template.tubeCount) {
-    const innerLayer = template.tubeColors?.innerLayer ?? []
-    const outerLayer = template.tubeColors?.outerLayer ?? []
-    const tubeColors = [...innerLayer, ...outerLayer]
-
-    rows.push({
-      attribute_name: "Tube",
-      attribute_color_count: String(tubeColors.length),
-      attribute_colors: tubeColors.join(", "),
-      color_groups: [
-        { label: "Inner Circle", colors: innerLayer },
-        { label: "Outer Circle", colors: outerLayer },
-      ].filter((group) => group.colors.length > 0),
-      attribute_markings: false,
-      attribute_marking_value: "",
-    })
-  }
-
-  rows.push({
-    attribute_name: "Fiber",
-    attribute_color_count: String(template.fiberCount),
-    attribute_colors: template.fiberColors.join(", "),
-    attribute_markings: false,
-    attribute_marking_value: "",
-  })
-
-  return rows.length ? rows : [{ ...EMPTY_ATTRIBUTE }]
 }
 
 function parseNumber(value: string): number {
@@ -521,16 +366,6 @@ function parseNumber(value: string): number {
 function toStringValue(value: string | number | null | undefined): string {
   if (value === null || value === undefined) return ""
   return typeof value === "number" ? String(value) : value
-}
-
-function mapAttributes(attributes: AttributeInput[]): CableProfileAttribute[] {
-  return attributes.map((attribute) => ({
-    attribute_name: attribute.attribute_name.trim(),
-    attribute_color_count: parseNumber(attribute.attribute_color_count),
-    attribute_colors: attribute.attribute_colors.trim() || null,
-    attribute_markings: attribute.attribute_markings,
-    attribute_marking_value: attribute.attribute_marking_value.trim() || null,
-  }))
 }
 
 function mapWavelengthConfigs(wavelengthConfigs: WavelengthConfigInput[]): CableProfileWavelengthConfig[] {
@@ -544,71 +379,8 @@ function mapWavelengthConfigs(wavelengthConfigs: WavelengthConfigInput[]): Cable
   }))
 }
 
-function parseColorEntries(value: string): string[] {
-  return value
-    .split(",")
-    .map((entry) => entry.trim())
-    .filter(Boolean)
-}
-
-function parseRibbonAttributeMeta(value: string): { count: string } | null {
-  const normalized = value.trim()
-  if (!normalized) return null
-
-  const countMatch = normalized.match(/count\s*:\s*([^,]+)/i)
-  if (!countMatch) return null
-
-  return {
-    count: (countMatch?.[1] ?? "").trim(),
-  }
-}
-
-const attributeInputValidationSchema = z
-  .object({
-    attribute_name: z.string().trim().min(1, "Attribute name is required."),
-    attribute_color_count: z
-      .string()
-      .trim()
-      .min(1, "Color count is required.")
-      .refine((value) => {
-        const parsed = Number(value)
-        return Number.isFinite(parsed) && parsed >= 0 && Number.isInteger(parsed)
-      }, "Color count must be 0 or greater."),
-    attribute_colors: z.string(),
-    attribute_markings: z.boolean(),
-    attribute_marking_value: z.string(),
-  })
-  .superRefine((attribute, ctx) => {
-    const colorCount = Number(attribute.attribute_color_count)
-
-    if (colorCount > 0) {
-      if (!attribute.attribute_colors.trim()) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: "Colors are required.",
-          path: ["attribute_colors"],
-        })
-        return
-      }
-
-      const colors = parseColorEntries(attribute.attribute_colors)
-      if (colors.length !== colorCount) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: `Expected ${colorCount} colors but got ${colors.length}.`,
-          path: ["attribute_colors"],
-        })
-      }
-    }
-
-    if (attribute.attribute_markings && !attribute.attribute_marking_value.trim()) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "Marking value is required.",
-        path: ["attribute_marking_value"],
-      })
-    }
-  })
+/** "Start from" value for a profile not based on a built-in template. */
+const CUSTOM_START = "__custom__"
 
 const wavelengthConfigInputValidationSchema = z
   .object({
@@ -631,9 +403,8 @@ const wavelengthConfigInputValidationSchema = z
 
 const cableProfileFormValidationSchema = z.object({
   cable_profile_name: z.string().trim().min(1, "Profile name is required."),
-  profile_key_value: z.string().trim().min(1, "Profile selection is required."),
+  profile_key_value: z.string().trim().min(1, "Profile key is required."),
   cable_type_id: z.string().trim().min(1, "Cable type is required."),
-  attributes: z.array(attributeInputValidationSchema).min(1, "At least one attribute is required."),
   wavelength_configs: z.array(wavelengthConfigInputValidationSchema).min(1, "At least one wavelength config is required."),
   status: z.boolean(),
 })
@@ -664,6 +435,9 @@ export function CableProfileFormPage({ profileId }: { profileId?: string }) {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [prefilledProfileId, setPrefilledProfileId] = useState<string | undefined>(undefined)
   const [syncedTemplateAutoSelectKey, setSyncedTemplateAutoSelectKey] = useState<string>("")
+  const [structureErrors, setStructureErrors] = useState<StructureErrors>({})
+  /** Create mode: the built-in template the structure was prefilled from, or CUSTOM_START. */
+  const [startFrom, setStartFrom] = useState<string>("")
 
   if (isEditing && profile && prefilledProfileId !== profileId) {
     setPrefilledProfileId(profileId)
@@ -829,45 +603,34 @@ export function CableProfileFormPage({ profileId }: { profileId?: string }) {
     }
   }, [wavelengthOptions])
 
+  const selectedCableTypeName = cableTypeOptions.find((cableType) => cableType.id === formData.cable_type_id)?.name ?? ""
   const templateAutoSelectKey = `${formData.cable_type_id}::${profileColorsResponse ? "loaded" : "loading"}`
 
   if (!isEditing && formData.cable_type_id && syncedTemplateAutoSelectKey !== templateAutoSelectKey) {
     setSyncedTemplateAutoSelectKey(templateAutoSelectKey)
 
-    const firstTemplate = availableProfileTemplates[0]
-
-    const hasValidSelectedTemplate =
-      !!formData.profile_key_value &&
-      availableProfileTemplates.some(
-        (template) => template.profile_key_value === formData.profile_key_value
-      )
-
-    if (!hasValidSelectedTemplate) {
-      if (!firstTemplate) {
-        setFormData((prev) => ({
-          ...prev,
-          cable_profile_name: "",
-          profile_key_value: "",
-          attributes: [{ ...EMPTY_ATTRIBUTE }],
-          wavelength_configs: [{ ...defaultCreateWavelengthConfig }],
-        }))
-      } else {
-        handleCreateProfileTemplateSelect(firstTemplate.profile_key_value)
+    const hasValidSelectedTemplate = availableProfileTemplates.some((template) => template.profile_key_value === startFrom)
+    if (startFrom === CUSTOM_START) {
+      const layout = layoutForCableTypeName(selectedCableTypeName)
+      if (layout && layout !== formData.structure.cable_type) {
+        setFormData((prev) => ({ ...prev, structure: { ...prev.structure, cable_type: layout } }))
       }
+    } else if (!hasValidSelectedTemplate) {
+      handleStartFromSelect(availableProfileTemplates[0]?.profile_key_value ?? CUSTOM_START)
     }
   }
 
-  function handleCreateProfileTemplateSelect(profileKeyValue: string) {
-    const selectedTemplate = availableProfileTemplates.find(
-      (template) => template.profile_key_value === profileKeyValue
-    )
+  function handleStartFromSelect(value: string) {
+    setStartFrom(value)
+    setStructureErrors({})
+    const template = availableProfileTemplates.find((t) => t.profile_key_value === value)
 
-    if (!selectedTemplate) {
+    if (!template) {
       setFormData((prev) => ({
         ...prev,
         cable_profile_name: "",
         profile_key_value: "",
-        attributes: [{ ...EMPTY_ATTRIBUTE }],
+        structure: emptyStructure(layoutForCableTypeName(selectedCableTypeName)),
         wavelength_configs: [{ ...defaultCreateWavelengthConfig }],
       }))
       return
@@ -875,9 +638,9 @@ export function CableProfileFormPage({ profileId }: { profileId?: string }) {
 
     setFormData((prev) => ({
       ...prev,
-      cable_profile_name: selectedTemplate.profile_display_name,
-      profile_key_value: selectedTemplate.profile_key_value,
-      attributes: toTemplateAttributesFromProfile(selectedTemplate),
+      cable_profile_name: template.profile_display_name,
+      profile_key_value: template.profile_key_value,
+      structure: structureFromColorProfile(template),
       wavelength_configs: [{ ...defaultCreateWavelengthConfig }],
     }))
   }
@@ -909,13 +672,6 @@ export function CableProfileFormPage({ profileId }: { profileId?: string }) {
       wavelengthOptions,
     })
   }, [isEditing, profile, formData.wavelength_configs, wavelengthOptions])
-
-  function updateAttribute(index: number, next: Partial<AttributeInput>) {
-    setFormData((prev) => ({
-      ...prev,
-      attributes: prev.attributes.map((attribute, i) => (i === index ? { ...attribute, ...next } : attribute)),
-    }))
-  }
 
   function updateWavelengthConfig(index: number, next: Partial<WavelengthConfigInput>) {
     setFormData((prev) => ({
@@ -957,10 +713,13 @@ export function CableProfileFormPage({ profileId }: { profileId?: string }) {
 
     const normalizedFormData: CableProfileFormState = {
       ...formData,
+      profile_key_value: formData.profile_key_value.trim() || suggestProfileKey(formData.structure),
       wavelength_configs: effectiveWavelengthConfigs,
     }
 
     const validationResult = cableProfileFormValidationSchema.safeParse(normalizedFormData)
+    const nextStructureErrors = validateStructureInput(normalizedFormData.structure)
+    setStructureErrors(nextStructureErrors)
     if (!validationResult.success) {
       const nextFieldErrors: Record<string, string> = {}
 
@@ -978,11 +737,18 @@ export function CableProfileFormPage({ profileId }: { profileId?: string }) {
 
     setFieldErrors({})
 
+    const structureMessage = Object.values(nextStructureErrors)[0]
+    if (structureMessage) {
+      setFormError(`Fiber structure: ${structureMessage}`)
+      return
+    }
+    const structure = toStructurePayload(normalizedFormData.structure)
+
     const payloadBase = {
       cable_profile_name: normalizedFormData.cable_profile_name.trim(),
       cable_type_id: parseNumber(normalizedFormData.cable_type_id),
       profile_key_value: normalizedFormData.profile_key_value.trim(),
-      attributes: mapAttributes(normalizedFormData.attributes),
+      structure,
       wavelength_configs: mapWavelengthConfigs(normalizedFormData.wavelength_configs),
       status: normalizedFormData.status,
     }
@@ -991,6 +757,7 @@ export function CableProfileFormPage({ profileId }: { profileId?: string }) {
       cable_profile_name: normalizedFormData.cable_profile_name.trim(),
       cable_type_id: parseNumber(normalizedFormData.cable_type_id),
       profile_key_value: normalizedFormData.profile_key_value.trim(),
+      structure,
       wavelength_configs: mapWavelengthConfigs(normalizedFormData.wavelength_configs),
       status: normalizedFormData.status,
     }
@@ -1095,166 +862,79 @@ export function CableProfileFormPage({ profileId }: { profileId?: string }) {
               <p className="text-xs text-destructive">{getFieldError("cable_type_id")}</p>
             )}
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="profile-name">
-              Profile Name <span className="text-destructive">*</span>
-            </Label>
-            {isEditing ? (
-              <Input
-                id="profile-name"
-                placeholder="e.g. IBR-483F"
-                value={formData.cable_profile_name}
-                onChange={(e) => setFormData((prev) => ({ ...prev, cable_profile_name: e.target.value }))}
-              />
-            ) : (
-              <Select
-                value={formData.profile_key_value}
-                onValueChange={handleCreateProfileTemplateSelect}
-                disabled={!formData.cable_type_id || availableProfileTemplates.length === 0}
-              >
-                <SelectTrigger id="profile-name" className="w-full">
-                  <SelectValue
-                    placeholder={
-                      !formData.cable_type_id
-                        ? "Select cable type first"
-                        : availableProfileTemplates.length === 0
-                          ? "No profile templates found"
-                          : "Select profile template"
-                    }
-                  />
+          {!isEditing && (
+            <div className="space-y-1.5">
+              <Label htmlFor="start-from">Start From</Label>
+              <Select value={startFrom} onValueChange={handleStartFromSelect} disabled={!formData.cable_type_id}>
+                <SelectTrigger id="start-from" className="w-full">
+                  <SelectValue placeholder={formData.cable_type_id ? "Select a template" : "Select cable type first"} />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value={CUSTOM_START}>Custom profile (blank)</SelectItem>
                   {availableProfileTemplates.map((template) => (
                     <SelectItem key={template.profile_key_value} value={template.profile_key_value}>
-                      {template.profile_display_name}
+                      Template: {template.profile_display_name}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-            )}
+              <p className="text-xs text-muted-foreground">A template only prefills the structure below; everything stays editable.</p>
+            </div>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="profile-name">
+              Profile Name <span className="text-destructive">*</span>
+            </Label>
+            <Input
+              id="profile-name"
+              placeholder="e.g. 6*24*12 IBR"
+              value={formData.cable_profile_name}
+              onChange={(e) => setFormData((prev) => ({ ...prev, cable_profile_name: e.target.value }))}
+            />
             {getFieldError("cable_profile_name") && (
               <p className="text-xs text-destructive">{getFieldError("cable_profile_name")}</p>
             )}
-            {!isEditing && getFieldError("profile_key_value") && (
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="profile-key">
+              Profile Key <span className="text-destructive">*</span>
+            </Label>
+            <Input
+              id="profile-key"
+              placeholder={suggestProfileKey(formData.structure) || "e.g. 6S_24R_12F_CUSTOM"}
+              value={formData.profile_key_value}
+              onChange={(e) => setFormData((prev) => ({ ...prev, profile_key_value: e.target.value }))}
+            />
+            <p className="text-xs text-muted-foreground">Unique ID for this profile. Left empty, the suggestion shown is used.</p>
+            {getFieldError("profile_key_value") && (
               <p className="text-xs text-destructive">{getFieldError("profile_key_value")}</p>
             )}
           </div>
         </div>
 
         <div className="space-y-3">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Attributes</h2>
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Fiber Structure</h2>
           <Separator />
-          <div className="space-y-4">
-            {formData.attributes.map((attribute, index) => {
-              const hasColorCount = parseNumber(attribute.attribute_color_count) > 0
-              const showMarkingValue = attribute.attribute_markings
-              const isRibbonAttribute = normalizeTypeName(attribute.attribute_name) === "ribbon"
-              const ribbonMeta = isRibbonAttribute ? parseRibbonAttributeMeta(attribute.attribute_colors) : null
-              const detailFieldCount = (hasColorCount ? 1 : 0) + (showMarkingValue ? 1 : 0)
-              const countError = getFieldError(`attributes.${index}.attribute_color_count`)
-              const colorsError = getFieldError(`attributes.${index}.attribute_colors`)
-              const markingValueError = getFieldError(`attributes.${index}.attribute_marking_value`)
-
-              return (
-                <div key={`attribute-${index}`} className="rounded-xl border border-border/60 p-4 space-y-3">
-                  <div className="space-y-1.5">
-                    {hasColorCount ? (
-                      <>
-                        <Label>
-                          {attribute.attribute_name} Color Count <span className="text-destructive">*</span>
-                        </Label>
-                        <Input
-                          type="number"
-                          min={0}
-                          value={attribute.attribute_color_count}
-                          readOnly={!isEditing}
-                          onChange={(e) => updateAttribute(index, { attribute_color_count: e.target.value })}
-                        />
-                        {countError && <p className="text-xs text-destructive">{countError}</p>}
-                      </>
-                    ) : (
-                      <div className="space-y-1">
-                        <p className="text-sm font-medium">{attribute.attribute_name}</p>
-                        {ribbonMeta ? (
-                          <div className="grid grid-cols-1 gap-3 pt-1">
-                            <div className="space-y-1.5">
-                              <Label>Count</Label>
-                              <Input value={ribbonMeta.count} readOnly />
-                            </div>
-                          </div>
-                        ) : attribute.attribute_colors ? (
-                          <p className="text-xs text-muted-foreground">{attribute.attribute_colors}</p>
-                        ) : null}
-                      </div>
-                    )}
-                  </div>
-
-                  {detailFieldCount > 0 && (
-                    <div className={`grid ${detailFieldCount > 1 ? "grid-cols-2" : "grid-cols-1"} gap-4`}>
-                      {hasColorCount && (
-                        <div className="space-y-1.5">
-                          <Label>
-                            Colors <span className="text-destructive">*</span>
-                          </Label>
-                          {isEditing ? (
-                            <Input
-                              placeholder="e.g. Red, Green, Blue"
-                              value={attribute.attribute_colors}
-                              onChange={(e) => updateAttribute(index, { attribute_colors: e.target.value })}
-                            />
-                          ) : (
-                            <div className="rounded-md border border-border/60 bg-muted/25 p-3">
-                              <div className="max-h-40 space-y-3 overflow-y-auto pr-1">
-                                {(attribute.color_groups?.length
-                                  ? attribute.color_groups
-                                  : [{ label: "", colors: parseColorEntries(attribute.attribute_colors) }]
-                                ).map((group, groupIndex) => (
-                                  <div key={`${attribute.attribute_name}-group-${group.label || groupIndex}`} className="space-y-1.5">
-                                    {group.label ? (
-                                      <p className="text-xs font-medium text-muted-foreground">{group.label}</p>
-                                    ) : null}
-                                    <div className="flex flex-wrap gap-1.5">
-                                      {group.colors.map((color, colorIndex) => (
-                                        <span
-                                          key={`${attribute.attribute_name}-${group.label || "default"}-${color}-${colorIndex}`}
-                                          className="inline-flex items-center rounded-md border border-border/70 bg-background px-2 py-1 text-xs"
-                                        >
-                                          {color}
-                                        </span>
-                                      ))}
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-                          <p className="text-xs text-muted-foreground">
-                            Expected up to {attribute.attribute_color_count} color entries.
-                          </p>
-                          {colorsError && <p className="text-xs text-destructive">{colorsError}</p>}
-                        </div>
-                      )}
-
-                      {showMarkingValue && (
-                        <div className="space-y-1.5">
-                          <Label>
-                            Marking Value <span className="text-destructive">*</span>
-                          </Label>
-                          <Input
-                            placeholder="e.g. R1"
-                            value={attribute.attribute_marking_value}
-                            readOnly={!isEditing}
-                            onChange={(e) => updateAttribute(index, { attribute_marking_value: e.target.value })}
-                          />
-                          {markingValueError && <p className="text-xs text-destructive">{markingValueError}</p>}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )
-            })}
-          </div>
+          {isEditing && (
+            <p className="rounded-md bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+              Changes apply to testing sessions started after saving; existing sessions keep their fiber grid.
+            </p>
+          )}
+          {isEditing && profile && !(profile as CableProfile & { colorProfile?: unknown }).colorProfile && (
+            <p className="rounded-md bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+              This profile has no fiber structure yet, so testing sessions can&apos;t be started for it. Define one below.
+            </p>
+          )}
+          <StructureEditor
+            value={formData.structure}
+            onChange={(structure) => setFormData((prev) => ({ ...prev, structure }))}
+            templates={profileColorTemplates}
+            errors={structureErrors}
+            disabled={isSaving}
+          />
         </div>
 
         <div className="space-y-3">

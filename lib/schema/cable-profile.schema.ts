@@ -28,6 +28,23 @@ export const cableProfileWavelengthConfigSchema = z.object({
 	unit: z.string().min(1, "Unit is required"),
 })
 
+export const CABLE_LAYOUT_VALUES = ["IBR", "FLAT_RIBBON", "MULTI_TUBE"] as const
+
+const physicalDimensionRowSchema = z.array(z.object({ key: z.string(), value: z.number() }))
+
+/** Fiber layout + colors stored on the profile (cable_profiles.structure); validated in detail by the API. */
+export const cableProfileStructureSchema = z.object({
+	cable_type: z.enum(CABLE_LAYOUT_VALUES),
+	strandCount: z.number().int().optional(),
+	ribbonCount: z.number().int().optional(),
+	tubeCount: z.number().int().optional(),
+	fiberCount: z.number().int(),
+	strandColors: z.array(z.string()).optional(),
+	fiberColors: z.array(z.string()),
+	tubeColors: z.object({ innerLayer: z.array(z.string()), outerLayer: z.array(z.string()) }).optional(),
+	physical_dimensions: z.array(physicalDimensionRowSchema).length(2),
+})
+
 export const cableProfileCreateSchema = z.object({
 	cable_profile_name: z
 		.string()
@@ -38,6 +55,7 @@ export const cableProfileCreateSchema = z.object({
 		.string()
 		.min(1, "Profile key value is required")
 		.max(100, "Profile key value must be at most 100 characters"),
+	structure: cableProfileStructureSchema,
 	wavelength_configs: z.array(cableProfileWavelengthConfigSchema).optional(),
 	status: z.boolean(),
 })
@@ -55,7 +73,7 @@ export const cableProfileUpdateSchema = z
 			.min(1, "Profile key value is required")
 			.max(100, "Profile key value must be at most 100 characters")
 			.optional(),
-		attributes: z.array(cableProfileAttributeSchema).min(1, "At least one attribute is required").optional(),
+		structure: cableProfileStructureSchema.optional(),
 		wavelength_configs: z.array(cableProfileWavelengthConfigSchema).optional(),
 		status: z.boolean().optional(),
 	})
@@ -65,7 +83,7 @@ export const cableProfileUpdateSchema = z
 			data.cable_profile_name !== undefined ||
 			data.cable_type_id !== undefined ||
 			data.profile_key_value !== undefined ||
-			data.attributes !== undefined ||
+			data.structure !== undefined ||
 			data.wavelength_configs !== undefined ||
 			data.status !== undefined,
 		{
@@ -118,6 +136,8 @@ export const cableProfileColorSchema = cableProfileColorEntryBaseSchema.extend({
 	tubeCount: z.number().int().min(1).optional(),
 	strandColors: z.array(z.string()).optional(),
 	tubeColors: multiTubeColorsSchema.optional(),
+	/** Row 0 = minimums, row 1 = maximums. */
+	physical_dimensions: z.array(physicalDimensionRowSchema).optional(),
 })
 
 export const cableProfileColorsResponseSchema = z.object({
@@ -132,3 +152,5 @@ export type CableProfile = z.infer<typeof cableProfileSchema>
 export type CableProfileListItem = z.infer<typeof cableProfileListItemSchema>
 export type CableProfileColor = z.infer<typeof cableProfileColorSchema>
 export type CableProfileColorsResponse = z.infer<typeof cableProfileColorsResponseSchema>
+export type CableLayout = (typeof CABLE_LAYOUT_VALUES)[number]
+export type CableProfileStructurePayload = z.infer<typeof cableProfileStructureSchema>

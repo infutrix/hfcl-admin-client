@@ -88,12 +88,22 @@ async function forwardRequest(
       return res
     }
 
+    const contentType = backendRes.headers.get("Content-Type") ?? "application/json"
+
+    // Images (fiber test photos) must be streamed as-is; decoding them as text corrupts the bytes.
+    if (!/json|text/i.test(contentType)) {
+      const headers: Record<string, string> = { "Content-Type": contentType }
+      const cacheControl = backendRes.headers.get("Cache-Control")
+      if (cacheControl) headers["Cache-Control"] = cacheControl
+      return new NextResponse(backendRes.body, { status: backendRes.status, headers })
+    }
+
     const responseText = await backendRes.text()
 
     return new NextResponse(responseText, {
       status: backendRes.status,
       headers: {
-        "Content-Type": backendRes.headers.get("Content-Type") ?? "application/json",
+        "Content-Type": contentType,
       },
     })
   } catch (error) {

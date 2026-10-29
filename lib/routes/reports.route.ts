@@ -4,6 +4,8 @@ import type {
   BatchReportParams,
   BatchSessionReport,
   EmployeeReport,
+  FiberTestHistory,
+  LimitSummary,
   LiveStatus,
   ReportFilters,
   ReportRangeParams,
@@ -35,6 +37,19 @@ export default class ReportsRoute {
 
   static getBatchSession(id: number | string): Promise<BatchSessionReport> {
     return apiClient.get<BatchSessionReport>(`/reports/batches/${id}`)
+  }
+
+  static getLimitSummary(params: ReportRangeParams): Promise<LimitSummary> {
+    return apiClient.get<LimitSummary>("/reports/limit-summary", { query: toQuery(params) })
+  }
+
+  static getFiberTests(fiberId: number): Promise<FiberTestHistory> {
+    return apiClient.get<FiberTestHistory>(`/reports/fibers/${fiberId}/tests`)
+  }
+
+  /** Same-origin URL (through the auth proxy) for an <img> of a test's fiber photo. */
+  static testImageUrl(testId: number): string {
+    return `/api/proxy/reports/test-events/${testId}/image`
   }
 
   static getLive(plantId?: number): Promise<LiveStatus> {

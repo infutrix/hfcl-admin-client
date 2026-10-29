@@ -216,6 +216,60 @@ export interface BatchSessionReport {
   }[]
 }
 
+export interface LimitCounts {
+  readings: number
+  in_range: number
+  out_of_range: number
+  no_limit: number
+}
+
+/** GET /reports/limit-summary: every wavelength reading of every test in the range, retests included. */
+export interface LimitSummary {
+  range: { from: string; to: string }
+  totals: LimitCounts & { runs: number; runs_with_out_of_range: number }
+  by_wavelength: (LimitCounts & {
+    wavelength_nm: number
+    above_max: number
+    below_min: number
+    pass_rate: number | null
+    /** Spread of the limits applied across profiles; low === high when every profile uses the same limit. */
+    min_limit_low: number | null
+    min_limit_high: number | null
+    max_limit_low: number | null
+    max_limit_high: number | null
+  })[]
+  /** Up to 10 cable runs (batch sessions), most out-of-range readings first. */
+  runs: (SessionInfo &
+    LimitCounts & {
+      last_test_at: string | null
+      by_wavelength: (LimitCounts & { wavelength_nm: number })[]
+    })[]
+}
+
+/** GET /reports/fibers/:id/tests: one fiber's test log, newest first. */
+export interface FiberTestHistory {
+  fiber: {
+    id: number
+    fiber_number: number
+    batch_cable_profile_id: number | null
+    attributes: { name: string; value: string }[]
+  }
+  tests: {
+    id: number
+    attempt: number
+    result: TestEventResult
+    tested_at: string
+    tested_by: string
+    wavelengths_tested: number
+    wavelengths_out_of_range: number
+    is_backfilled: boolean
+    has_image: boolean
+    /** Raw AI prediction as sent by the testing app (shape depends on the cable type). */
+    ai_response: unknown
+    readings: { wavelength_nm: number; value: number | null; min: number | null; max: number | null; in_range: boolean | null }[]
+  }[]
+}
+
 export type LiveSessionState = "live" | "idle" | "stalled"
 
 export interface LiveStatus {

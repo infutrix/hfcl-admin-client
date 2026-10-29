@@ -77,4 +77,6 @@ export const reportKeys = {
   batches: (params: object) => [...reportKeys.all, "batches", params] as const,
   batchSession: (id: number | string) => [...reportKeys.all, "batch-session", id] as const,
   live: (plantId: number | string) => [...reportKeys.all, "live", plantId] as const,
+  limitSummary: (params: object) => [...reportKeys.all, "limit-summary", params] as const,
+  fiberTests: (fiberId: number) => [...reportKeys.all, "fiber-tests", fiberId] as const,
 }

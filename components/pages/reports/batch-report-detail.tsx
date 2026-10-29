@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react"
 import Link from "next/link"
-import { ArrowLeftIcon, ChevronLeftIcon, ChevronRightIcon, SearchIcon } from "lucide-react"
+import { ArrowLeftIcon, ChevronLeftIcon, ChevronRightIcon, ImagesIcon, SearchIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { ErrorState } from "@/components/ui/error-state"
@@ -15,6 +15,7 @@ import { downloadCsv } from "@/lib/reports/csv"
 import { fmtDateTime, fmtLimit, fmtNumber, fmtPct } from "@/lib/reports/format"
 import type { BatchSessionReport, ReadingStatus } from "@/lib/schema/reports.schema"
 import { cn } from "@/lib/utils"
+import { FiberTestHistoryDialog } from "./fiber-test-history"
 import {
   ChartCard,
   ColorLegend,
@@ -105,6 +106,7 @@ export default function BatchReportDetail({ sessionId }: { sessionId: string }) 
   const [filter, setFilter] = useState<RowFilter>("all")
   const [search, setSearch] = useState("")
   const [page, setPage] = useState(1)
+  const [historyFiberId, setHistoryFiberId] = useState<number | null>(null)
 
   const limitsByNm = useMemo(() => new Map((data?.limits ?? []).map((l) => [l.wavelength_nm, l])), [data])
 
@@ -304,12 +306,15 @@ export default function BatchReportDetail({ sessionId }: { sessionId: string }) 
                 <TableHead className="text-right">Tests</TableHead>
                 <TableHead>Result</TableHead>
                 <TableHead>Last tested</TableHead>
+                <TableHead className="w-12">
+                  <span className="sr-only">Photos and AI responses</span>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {pageRows.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={data.attribute_labels.length + data.limits.length + 4} className="h-24 text-center text-muted-foreground">
+                  <TableCell colSpan={data.attribute_labels.length + data.limits.length + 5} className="h-24 text-center text-muted-foreground">
                     No fibers match.
                   </TableCell>
                 </TableRow>
@@ -330,6 +335,19 @@ export default function BatchReportDetail({ sessionId }: { sessionId: string }) 
                       <ResultBadge result={r.result} />
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground">{fmtDateTime(r.last_tested_at)}</TableCell>
+                    <TableCell className="p-1">
+                      {r.testing_counter > 0 && (
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          title="Photos and AI responses"
+                          aria-label={`Photos and AI responses for fiber ${r.fiber_number}`}
+                          onClick={() => setHistoryFiberId(r.id)}
+                        >
+                          <ImagesIcon />
+                        </Button>
+                      )}
+                    </TableCell>
                   </TableRow>
                 ))
               )}
@@ -363,6 +381,8 @@ export default function BatchReportDetail({ sessionId }: { sessionId: string }) 
           </div>
         )}
       </ChartCard>
+
+      <FiberTestHistoryDialog fiberId={historyFiberId} onClose={() => setHistoryFiberId(null)} />
     </div>
   )
 }
