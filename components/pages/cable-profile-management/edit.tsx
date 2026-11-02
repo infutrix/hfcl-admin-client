@@ -980,7 +980,7 @@ export function CableProfileFormPage({ profileId }: { profileId?: string }) {
                   </div>
                   <div className="grid grid-cols-3 gap-4">
                     <div className="space-y-1.5">
-                      <Label>GRI</Label>
+                      <Label>IOR</Label>
                       <Input
                         type="number"
                         step="0.0001"

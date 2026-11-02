@@ -369,7 +369,7 @@ export function CableProfileViewPage({ profileId }: { profileId: string }) {
               <div key={`${config.wavelength_id}-${index}`} className="grid grid-cols-6 gap-4 text-sm">
                 <span>Wavelength ID: {config.wavelength_id}</span>
                 <span>Wavelength: {config.wavelength}</span>
-                <span>GRI: {config.gri}</span>
+                <span>IOR: {config.gri}</span>
                 <span>Min: {config.minAttenuation}</span>
                 <span>Max: {config.maxAttenuation}</span>
                 <span>{config.unit}</span>

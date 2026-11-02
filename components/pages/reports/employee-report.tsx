@@ -10,7 +10,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { getErrorMessage } from "@/lib/helper/apiClient"
 import { useEmployeeReport, useTestingReport } from "@/lib/hooks/use-reports"
-import { downloadCsv } from "@/lib/reports/csv"
+import { downloadExcel } from "@/lib/reports/excel"
 import { fmtDateTime, fmtNumber, fmtPct } from "@/lib/reports/format"
 import { defaultPeriod, resolvePeriod, type PeriodState, type ResolvedPeriod } from "@/lib/reports/period"
 import type { EmployeeStat } from "@/lib/schema/reports.schema"
@@ -19,6 +19,7 @@ import {
   ChartCard,
   CountChip,
   ExportButton,
+  PrintButton,
   KpiGrid,
   KpiTile,
   PassRateBar,
@@ -106,7 +107,7 @@ export default function EmployeeReport() {
 
   function exportEmployees() {
     if (!data) return
-    downloadCsv(
+    return downloadExcel(
       `employee-report_${data.range.from}_${data.range.to}`,
       [
         "Employee",
@@ -137,7 +138,8 @@ export default function EmployeeReport() {
         e.active_days,
         fmtDateTime(e.first_test_at),
         fmtDateTime(e.last_test_at),
-      ])
+      ]),
+      { sheetName: "Employee report", title: `Employee-wise Testing Report: ${data.range.from} to ${data.range.to}` }
     )
   }
 
@@ -150,6 +152,7 @@ export default function EmployeeReport() {
           <>
             {isFetching && !isLoading && <Loader2Icon className="size-4 animate-spin text-muted-foreground" />}
             <ExportButton onClick={exportEmployees} disabled={!data?.employees.length} />
+            <PrintButton disabled={!data} />
           </>
         }
       />

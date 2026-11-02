@@ -58,7 +58,7 @@ const PAGE_SIZE = 10
 
 const wavelengthFormSchema = z.object({
   wavelength: z.coerce.number().min(1, "Wavelength is required"),
-  gri: z.coerce.number().min(0.0001, "GRI is required"),
+  gri: z.coerce.number().min(0.0001, "IOR is required"),
   minAttenuation: z.coerce.number().min(0.0001, "Min attenuation is required"),
   maxAttenuation: z.coerce.number().min(0.0001, "Max attenuation is required"),
   unit: z.string().min(1, "Unit is required"),
@@ -213,7 +213,7 @@ function WavelengthFormModal({ open, mode, row, onClose }: WavelengthFormModalPr
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="gri">GRI <span className="text-destructive">*</span></Label>
+              <Label htmlFor="gri">IOR <span className="text-destructive">*</span></Label>
               <Input
                 id="gri"
                 type="number"
@@ -367,7 +367,7 @@ const WavelengthManagement = () => {
     },
     {
       accessorKey: "gri",
-      header: "GRI",
+      header: "IOR",
       cell: ({ row }) => <span>{row.original.gri}</span>,
     },
     {
@@ -437,7 +437,7 @@ const WavelengthManagement = () => {
         <div>
           <h1 className="text-xl font-semibold">Wavelength Management</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Manage wavelength, GRI, and attenuation configuration values
+            Manage wavelength, IOR, and attenuation configuration values
           </p>
         </div>
         <Button onClick={() => setModal({ type: "add" })}>
@@ -449,7 +449,7 @@ const WavelengthManagement = () => {
       <div className="relative w-full max-w-sm">
         <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
         <Input
-          placeholder="Search wavelength, GRI, attenuation..."
+          placeholder="Search wavelength, IOR, attenuation..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           className="pl-9"

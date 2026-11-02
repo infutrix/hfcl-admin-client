@@ -140,3 +140,43 @@ svg.dash-icons {
     height: 34px !important;
     aspect-ratio: 1;
 }
+/* ---------------------------------------------------------------- printing */
+@media print {
+  @page {
+    margin: 10mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+  /* App chrome: sidebar and the top bar never print. */
+  [data-slot="sidebar"],
+  [data-slot="sidebar-gap"],
+  [data-slot="sidebar-container"],
+  [data-slot="site-header"] {
+    display: none !important;
+  }
+  [data-slot="sidebar-wrapper"],
+  [data-slot="sidebar-inset"] {
+    min-height: 0 !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+  [data-slot="card"] {
+    break-inside: avoid;
+  }
+  /* Charts are sized for the screen; scale them down to the paper width (the SVGs carry a viewBox). */
+  .recharts-responsive-container,
+  .recharts-wrapper {
+    width: 100% !important;
+    height: auto !important;
+  }
+  .recharts-surface {
+    width: 100% !important;
+    height: auto !important;
+  }
+  .recharts-tooltip-wrapper {
+    display: none !important;
+  }
+}

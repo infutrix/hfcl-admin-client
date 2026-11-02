@@ -1,6 +1,6 @@
 "use client"
 
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -8,10 +8,13 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   CircleDashedIcon,
-  DownloadIcon,
+  FileSpreadsheetIcon,
+  Loader2Icon,
   MinusCircleIcon,
+  PrinterIcon,
   XCircleIcon,
 } from "lucide-react"
+import { toast } from "sonner"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -67,7 +70,7 @@ export function ReportHeader({
         <h1 className="text-xl font-semibold">{title}</h1>
         <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>
       </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+      {actions ? <div className="flex flex-wrap items-center gap-2 print:hidden">{actions}</div> : null}
     </div>
   )
 }
@@ -97,10 +100,31 @@ export function ChartCard({
   )
 }
 
-export function ExportButton({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
+export function ExportButton({ onClick, disabled }: { onClick: () => Promise<void> | void; disabled?: boolean }) {
+  const [busy, setBusy] = useState(false)
+  async function handleClick() {
+    setBusy(true)
+    try {
+      await onClick()
+    } catch (error) {
+      console.error(error)
+      toast.error("Couldn't create the Excel file. Please try again.")
+    } finally {
+      setBusy(false)
+    }
+  }
   return (
-    <Button variant="outline" size="sm" onClick={onClick} disabled={disabled}>
-      <DownloadIcon /> Export CSV
+    <Button variant="outline" size="sm" onClick={() => void handleClick()} disabled={disabled || busy}>
+      {busy ? <Loader2Icon className="animate-spin" /> : <FileSpreadsheetIcon />} Export Excel
+    </Button>
+  )
+}
+
+/** Prints the current report page; pass `onClick` to print something other than the page itself. */
+export function PrintButton({ onClick, disabled }: { onClick?: () => void; disabled?: boolean }) {
+  return (
+    <Button variant="outline" size="sm" onClick={onClick ?? (() => window.print())} disabled={disabled}>
+      <PrinterIcon /> Print
     </Button>
   )
 }

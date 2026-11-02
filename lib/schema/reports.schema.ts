@@ -183,9 +183,39 @@ export interface BatchReport {
   items: (SessionInfo & { stats: SessionStats; tests: number; last_test_at: string | null })[]
 }
 
+/** batch_physical_params inspection result. */
+export type InspectionResult = "OK" | "Not Ok" | "N/A"
+
+export interface BatchPhysicalParams {
+  vernier_no: string | null
+  /** Inner end marking. */
+  iem: string | null
+  /** Outer end marking (length of the SFG in metres). */
+  oem_length_of_sfg_m: number | null
+  inner_sheath_mm: number | null
+  outer_sheath_mm: number | null
+  cable_dia_mm: number | null
+  tube_id_od_mm: number | null
+  frp_dia_mm: number | null
+  visual_inspection: InspectionResult | null
+  wpt: InspectionResult | null
+  wpt_drip: InspectionResult | null
+  sheath_removal: InspectionResult | null
+  stripability: InspectionResult | null
+  ribbon_rub_test: InspectionResult | null
+  ribbon_stiffness: InspectionResult | null
+  ribbon_separation: InspectionResult | null
+  ribbon_print_quality: InspectionResult | null
+  remark: string | null
+  status: "PASS" | "PENDING"
+}
+
 export interface BatchSessionReport {
-  session: SessionInfo & { otdr_length_km: number | null }
-  limits: { wavelength_nm: number; min: number | null; max: number | null; unit: string }[]
+  session: SessionInfo & { otdr_length_km: number | null; otdr_serial_number: string | null }
+  /** `null` until the physical parameters have been recorded for this session. */
+  physical_params: BatchPhysicalParams | null
+  /** `ior` = index of refraction the OTDR uses at that wavelength. */
+  limits: { wavelength_nm: number; min: number | null; max: number | null; unit: string; ior: number | null }[]
   attribute_labels: string[]
   summary: SessionStats
   by_wavelength: {

@@ -556,7 +556,7 @@ export default function UserManagement() {
         <div className="flex items-center gap-2">
           {/* <Button variant="outline" disabled>
             <DownloadIcon />
-            Export CSV
+            Export Excel
           </Button> */}
           <Button onClick={handleAddNew}>
             <PlusIcon />

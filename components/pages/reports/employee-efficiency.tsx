@@ -10,13 +10,14 @@ import { LoadingState } from "@/components/ui/loading-state"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { getErrorMessage } from "@/lib/helper/apiClient"
 import { useEmployeeReport } from "@/lib/hooks/use-reports"
-import { downloadCsv } from "@/lib/reports/csv"
+import { downloadExcel } from "@/lib/reports/excel"
 import { fmtDuration, fmtMinutes, fmtNumber, fmtPct } from "@/lib/reports/format"
 import { defaultPeriod, resolvePeriod, type PeriodState } from "@/lib/reports/period"
 import { RankingBarChart } from "./charts"
 import {
   ChartCard,
   ExportButton,
+  PrintButton,
   KpiGrid,
   KpiTile,
   PeriodFilter,
@@ -52,7 +53,7 @@ export default function EmployeeEfficiency() {
 
   function exportEfficiency() {
     if (!data) return
-    downloadCsv(
+    return downloadExcel(
       `employee-efficiency_${data.range.from}_${data.range.to}`,
       [
         "Rank",
@@ -81,7 +82,8 @@ export default function EmployeeEfficiency() {
         e.tests,
         e.active_hours,
         e.working_minutes,
-      ])
+      ]),
+      { sheetName: "Employee efficiency", title: `Employee Efficiency: ${data.range.from} to ${data.range.to}` }
     )
   }
 
@@ -94,6 +96,7 @@ export default function EmployeeEfficiency() {
           <>
             {isFetching && !isLoading && <Loader2Icon className="size-4 animate-spin text-muted-foreground" />}
             <ExportButton onClick={exportEfficiency} disabled={!ranked.length} />
+            <PrintButton disabled={!data} />
           </>
         }
       />

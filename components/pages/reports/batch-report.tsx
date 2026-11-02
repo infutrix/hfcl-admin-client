@@ -12,12 +12,13 @@ import { LoadingState } from "@/components/ui/loading-state"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { getErrorMessage } from "@/lib/helper/apiClient"
 import { useBatchReport } from "@/lib/hooks/use-reports"
-import { downloadCsv } from "@/lib/reports/csv"
+import { downloadExcel } from "@/lib/reports/excel"
 import { fmtAgo, fmtDateTime, fmtNumber, fmtPct, SESSION_STATUS_LABEL } from "@/lib/reports/format"
 import { cn } from "@/lib/utils"
 import {
   CountChip,
   ExportButton,
+  PrintButton,
   KpiGrid,
   KpiTile,
   ProgressBar,
@@ -75,7 +76,7 @@ export default function BatchReport() {
 
   function exportPage() {
     if (!data) return
-    downloadCsv(
+    return downloadExcel(
       `batch-report_page-${data.page}`,
       [
         "Session ID",
@@ -114,7 +115,8 @@ export default function BatchReport() {
         s.stats.pass_rate,
         s.stats.failing_wavelengths.map((w) => `${w.wavelength_nm}nm x${w.fibers}`).join("; "),
         fmtDateTime(s.last_test_at),
-      ])
+      ]),
+      { sheetName: "Batch report", title: `Batch-wise Testing Report (page ${data.page})` }
     )
   }
 
@@ -127,6 +129,7 @@ export default function BatchReport() {
           <>
             {isFetching && !isLoading && <Loader2Icon className="size-4 animate-spin text-muted-foreground" />}
             <ExportButton onClick={exportPage} disabled={!data?.items.length} />
+            <PrintButton disabled={!data} />
           </>
         }
       />
