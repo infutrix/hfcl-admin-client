@@ -166,7 +166,7 @@ export function buildTestReport(data: BatchSessionReport): TestReport {
       ["FRP Diameter(mm)", measure(pp?.frp_dia_mm), "Stripability", inspection(pp?.stripability)],
     ],
     testedBy: testers.length ? testers.join(", ") : (session.operator_name ?? ""),
-    verifiedBy: "",
+    verifiedBy: session.verified_by_name ?? "",
   }
 }
 

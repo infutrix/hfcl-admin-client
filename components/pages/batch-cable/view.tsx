@@ -20,6 +20,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { VerificationBadge, verifierName, VerifyBatchButton } from "./verification"
 
 function formatDate(iso: string): string {
   return new Intl.DateTimeFormat("en-IN", {
@@ -290,10 +291,12 @@ export function BatchCableViewPage({ profileId }: { profileId: string }) {
             <div className="flex items-center gap-2.5">
               <h1 className="text-xl font-semibold">{profile.batch_name}</h1>
               <StatusBadge status={profile.status} />
+              <VerificationBadge verifiedBy={verifierName(profile.verified_by)} verifiedAt={profile.verified_at} />
             </div>
             <p className="mt-0.5 font-mono text-sm text-muted-foreground">#{profile.id}</p>
           </div>
         </div>
+        <VerifyBatchButton sessionId={profile.id} batchName={profile.batch_name} verified={!!profile.verified_by} />
       </div>
 
       <div className="rounded-2xl border-2 border-border/70 bg-card p-5">
@@ -308,6 +311,14 @@ export function BatchCableViewPage({ profileId }: { profileId: string }) {
           <DetailItem label="Drum Number" value={profile.drum_number} mono />
           <DetailItem label="Fiber Type" value={profile.fiber_type} />
           <DetailItem label="Last Updated" value={formatDate(profile.modified_at)} />
+          <DetailItem
+            label="Verified By"
+            value={
+              profile.verified_by
+                ? `${verifierName(profile.verified_by)}${profile.verified_at ? ` · ${formatDate(profile.verified_at)}` : ""}`
+                : "Not verified"
+            }
+          />
         </div>
       </div>
 

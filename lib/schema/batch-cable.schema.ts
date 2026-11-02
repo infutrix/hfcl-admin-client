@@ -76,6 +76,12 @@ const batchCableProfileOperatorSchema = z.object({
 	modified_at: z.string(),
 })
 
+const batchCableProfileVerifierSchema = z.object({
+	id: z.number(),
+	first_name: z.string(),
+	last_name: z.string(),
+})
+
 const batchCableProfileCustomerSchema = z.object({
 	id: z.number(),
 	name: z.string(),
@@ -111,6 +117,9 @@ export const batchCableProfileSchema = z.object({
 	operator: batchCableProfileOperatorSchema,
 	customer: batchCableProfileCustomerSchema,
 	sfg_stage: batchCableProfileSfgStageSchema,
+	/** Admin / plant supervisor who verified the session; null = not verified yet. */
+	verified_by: batchCableProfileVerifierSchema.nullable().optional(),
+	verified_at: z.string().nullable().optional(),
 	drum_number: z.string(),
 	fiber_type: z.string(),
 	status: z.boolean(),

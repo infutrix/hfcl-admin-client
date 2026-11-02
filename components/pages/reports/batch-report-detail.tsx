@@ -19,6 +19,7 @@ import type { BatchSessionReport, ReadingStatus } from "@/lib/schema/reports.sch
 import { cn } from "@/lib/utils"
 import { FiberTestHistoryDialog } from "./fiber-test-history"
 import { TestReportSheet } from "./test-report-sheet"
+import { VerificationBadge, VerifyBatchButton } from "@/components/pages/batch-cable/verification"
 import {
   ChartCard,
   ColorLegend,
@@ -92,6 +93,7 @@ function SessionInfo({ session }: { session: BatchSessionReport["session"] }) {
     ["OTDR device", session.otdr_device_name],
     ["OTDR length", session.otdr_length_km !== null ? `${session.otdr_length_km} km` : null],
     ["Created", fmtDateTime(session.created_at)],
+    ["Verified by", session.verified_by_name ? `${session.verified_by_name} · ${fmtDateTime(session.verified_at)}` : "Not verified"],
   ]
   return (
     <dl className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-xl border border-border/60 bg-card p-4 text-sm md:grid-cols-4 xl:grid-cols-6">
@@ -192,6 +194,7 @@ export default function BatchReportDetail({ sessionId }: { sessionId: string }) 
               <div className="flex items-center gap-2">
                 <h1 className="text-xl font-semibold">{data.session.batch_name}</h1>
                 <SessionStatusBadge status={data.session.status} />
+                <VerificationBadge verifiedBy={data.session.verified_by_name} verifiedAt={data.session.verified_at} />
               </div>
               <p className="mt-0.5 text-sm text-muted-foreground">
                 Fiber-by-wavelength results for session #{data.session.id} · drum {data.session.drum_number ?? "–"}
@@ -199,6 +202,16 @@ export default function BatchReportDetail({ sessionId }: { sessionId: string }) 
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <VerifyBatchButton
+              sessionId={data.session.id}
+              batchName={data.session.batch_name}
+              verified={!!data.session.verified_by_name}
+              warnings={[
+                ...(s.pending_fibers > 0 ? [`${fmtNumber(s.pending_fibers)} fibers have not been tested yet.`] : []),
+                ...(s.fail_fibers > 0 ? [`${fmtNumber(s.fail_fibers)} fibers are out of range.`] : []),
+                ...(data.physical_params ? [] : ["Physical parameters have not been recorded."]),
+              ]}
+            />
             <ExportButton onClick={exportReport} disabled={data.rows.length === 0} />
             <PrintButton onClick={printReport} disabled={data.rows.length === 0} />
           </div>

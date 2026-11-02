@@ -29,6 +29,7 @@ import { Button } from "@/components/ui/button"
 import { ErrorState } from "@/components/ui/error-state"
 import { Input } from "@/components/ui/input"
 import { LoadingState } from "@/components/ui/loading-state"
+import { VerificationBadge, verifierName } from "./verification"
 import {
   Table,
   TableBody,
@@ -179,6 +180,14 @@ const BatchCable = ({ isDashboard }: { isDashboard?: boolean }) => {
       accessorKey: "status",
       header: "Status",
       cell: ({ row }) => <StatusBadge status={row.original.status} />,
+    },
+    {
+      accessorFn: (row) => verifierName(row.verified_by) ?? "",
+      id: "verified_by",
+      header: "Verification",
+      cell: ({ row }) => (
+        <VerificationBadge verifiedBy={verifierName(row.original.verified_by)} verifiedAt={row.original.verified_at} />
+      ),
     },
     {
       id: "actions",

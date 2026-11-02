@@ -163,6 +163,9 @@ export interface SessionInfo {
   sfg_stage_name: string | null
   operator_name: string | null
   otdr_device_name: string | null
+  /** Admin / plant supervisor who verified the session; null = not verified yet. */
+  verified_by_name: string | null
+  verified_at: string | null
 }
 
 export interface BatchReportParams {

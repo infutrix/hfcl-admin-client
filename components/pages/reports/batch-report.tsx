@@ -13,6 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { getErrorMessage } from "@/lib/helper/apiClient"
 import { useBatchReport } from "@/lib/hooks/use-reports"
 import { downloadExcel } from "@/lib/reports/excel"
+import { VerificationBadge } from "@/components/pages/batch-cable/verification"
 import { fmtAgo, fmtDateTime, fmtNumber, fmtPct, SESSION_STATUS_LABEL } from "@/lib/reports/format"
 import { cn } from "@/lib/utils"
 import {
@@ -96,6 +97,8 @@ export default function BatchReport() {
         "In-range rate %",
         "Out-of-range wavelengths",
         "Last test",
+        "Verified by",
+        "Verified at",
       ],
       data.items.map((s) => [
         s.id,
@@ -115,6 +118,8 @@ export default function BatchReport() {
         s.stats.pass_rate,
         s.stats.failing_wavelengths.map((w) => `${w.wavelength_nm}nm x${w.fibers}`).join("; "),
         fmtDateTime(s.last_test_at),
+        s.verified_by_name,
+        s.verified_at ? fmtDateTime(s.verified_at) : null,
       ]),
       { sheetName: "Batch report", title: `Batch-wise Testing Report (page ${data.page})` }
     )
@@ -228,7 +233,10 @@ export default function BatchReport() {
                       </TableCell>
                       <TableCell>{s.operator_name ?? "–"}</TableCell>
                       <TableCell>
-                        <SessionStatusBadge status={s.status} />
+                        <div className="flex flex-col items-start gap-1">
+                          <SessionStatusBadge status={s.status} />
+                          <VerificationBadge verifiedBy={s.verified_by_name} verifiedAt={s.verified_at} />
+                        </div>
                       </TableCell>
                       <TableCell>
                         <ProgressBar value={s.stats.progress_pct} />

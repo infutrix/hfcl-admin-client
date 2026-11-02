@@ -11,6 +11,14 @@ export default class BatchCableRoute {
 		return api.get<BatchCableProfile>(`/batch-cable-profiles/${id}`)
 	}
 
+	static async verify(id: number | string): Promise<BatchCableProfile> {
+		return api.post<BatchCableProfile>(`/batch-cable-profiles/${id}/verify`)
+	}
+
+	static async unverify(id: number | string): Promise<BatchCableProfile> {
+		return api.delete<BatchCableProfile>(`/batch-cable-profiles/${id}/verify`)
+	}
+
 	static async getSavedFiberTesting(batchCableProfileId: number | string): Promise<BaseBatchFiberTestingData> {
 		return api.get<BaseBatchFiberTestingData>(`/batch-fiber-testing/saved/${batchCableProfileId}`)
 	}

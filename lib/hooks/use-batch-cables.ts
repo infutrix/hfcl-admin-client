@@ -1,7 +1,9 @@
 "use client"
 
-import { useQuery, type UseQueryResult } from "@tanstack/react-query"
-import { batchFiberTestingKeys } from "@/lib/queries/query-keys"
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query"
+import { toast } from "sonner"
+import { getErrorMessage } from "@/lib/helper/apiClient"
+import { batchFiberTestingKeys, reportKeys } from "@/lib/queries/query-keys"
 import { batchCableProfileKeys } from "@/lib/queries/query-keys"
 import BatchCableRoute from "@/lib/routes/batch-cable.route"
 import type { BaseBatchFiberTestingData } from "@/lib/schema/batch-fiber-testing.schema"
@@ -32,6 +34,26 @@ export function useBatchCableProfile(id?: number | string): UseQueryResult<Batch
     },
     enabled: id !== undefined && id !== null && String(id).length > 0,
     staleTime: 60 * 1000,
+  })
+}
+
+/** Verifies (or withdraws the verification of) a batch session. Admin / plant supervisor only. */
+export function useSetBatchVerified() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ id, verified }: { id: number | string; verified: boolean }) =>
+      verified ? BatchCableRoute.verify(id) : BatchCableRoute.unverify(id),
+    onSuccess: async (_data, { verified }) => {
+      toast.success(verified ? "Batch session verified." : "Verification removed.")
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: batchCableProfileKeys.all }),
+        queryClient.invalidateQueries({ queryKey: reportKeys.all }),
+      ])
+    },
+    onError: (error, { verified }) => {
+      toast.error(getErrorMessage(error, verified ? "Failed to verify the batch session." : "Failed to remove the verification."))
+    },
   })
 }
 
