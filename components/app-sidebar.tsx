@@ -17,6 +17,7 @@ import {
   LayoutDashboardIcon,
   FactoryIcon,
   RadioTowerIcon,
+  RulerIcon,
   UsersIcon,
   Cable,
   Boxes,
@@ -52,6 +53,11 @@ const navAdmin = [
     title: "OTDR Devices",
     url: "/otdr-management",
     icon: <RadioTowerIcon />,
+  },
+  {
+    title: "Vernier Calipers",
+    url: "/vernier-management",
+    icon: <RulerIcon />,
   },
   {
     title: "Users",

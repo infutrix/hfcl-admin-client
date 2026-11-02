@@ -24,6 +24,7 @@ import {
   useOtdrDevices,
   useUpdateOtdrDevice,
 } from "@/lib/hooks/use-otdr"
+import { CalibrationBadge, fmtDueDate } from "@/components/calibration-badge"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ErrorState } from "@/components/ui/error-state"
@@ -139,6 +140,7 @@ const OTDRManagement = () => {
         model: device.model,
         serial_number: device.serial_number,
         plant_id: device.plant_id,
+        calibration_due_date: device.calibration_due_date ?? null,
         status: !device.status,
       },
     })
@@ -202,6 +204,21 @@ const OTDRManagement = () => {
       accessorKey: "plant_id",
       header: "Plant ID",
       cell: ({ row }) => <span className="font-mono text-xs text-muted-foreground">{row.original.plant_id}</span>,
+    },
+    {
+      accessorFn: (d) => d.calibration_due_date ?? "9999-12-31",
+      id: "calibration_due_date",
+      header: ({ column }) => (
+        <Button variant="ghost" size="sm" className="-ml-2 h-auto px-2" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>
+          Calibration Due <ArrowUpDownIcon className="ml-1 size-3.5 text-muted-foreground" />
+        </Button>
+      ),
+      cell: ({ row }) => (
+        <div className="flex flex-col items-start gap-1">
+          <span className="text-xs tabular-nums">{fmtDueDate(row.original.calibration_due_date)}</span>
+          <CalibrationBadge dueDate={row.original.calibration_due_date} />
+        </div>
+      ),
     },
     {
       accessorKey: "status",

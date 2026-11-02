@@ -43,6 +43,7 @@ const EMPTY_FORM: OtdrFormState = {
   model: "",
   serial_number: "",
   plant_id: "",
+  calibration_due_date: "",
   status: true,
 }
 
@@ -187,6 +188,7 @@ export function OtdrFormPage({
       model: device.model,
       serial_number: device.serial_number,
       plant_id: resolvedPlantId || prev.plant_id,
+      calibration_due_date: device.calibration_due_date ?? "",
       status: device.status,
     }))
   }, [isEditing, device, plants])
@@ -372,6 +374,16 @@ export function OtdrFormPage({
               </Select>
             )}
             {errors.plant_id && <p className="text-xs text-destructive">{errors.plant_id}</p>}
+          </div>
+        </div>
+
+        {/* Calibration */}
+        <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="calibration-due-date">Calibration Due Date</Label>
+            <Input id="calibration-due-date" type="date" value={formData.calibration_due_date ?? ""}
+              onChange={(e) => handleFieldChange("calibration_due_date", e.target.value)} />
+            <p className="text-xs text-muted-foreground">Tracked in the admin panel; not printed on test reports.</p>
           </div>
         </div>
 

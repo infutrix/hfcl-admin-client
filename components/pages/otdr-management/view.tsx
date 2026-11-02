@@ -14,6 +14,7 @@ import {
   useUpdateOtdrDevice,
 } from "@/lib/hooks/use-otdr"
 import type { OtdrDevice } from "@/lib/schema/otdr.schema"
+import { CalibrationBadge, fmtDueDate } from "@/components/calibration-badge"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
@@ -90,6 +91,7 @@ export function OtdrViewPage({ deviceId }: { deviceId: string }) {
         model: device.model,
         serial_number: device.serial_number,
         plant_id: device.plant_id,
+        calibration_due_date: device.calibration_due_date ?? null,
         status: !device.status,
       },
     })
@@ -150,6 +152,13 @@ export function OtdrViewPage({ deviceId }: { deviceId: string }) {
             <DetailItem label="System ID" value={String(device.id)} mono />
             <DetailItem label="Device ID" value={device.device_id} mono />
             <DetailItem label="Serial Number" value={device.serial_number} mono />
+            <div className="space-y-1">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">Calibration Due Date</p>
+              <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                {fmtDueDate(device.calibration_due_date)}
+                <CalibrationBadge dueDate={device.calibration_due_date} />
+              </div>
+            </div>
             <DetailItem label="Plant ID" value={String(device.plant_id)} mono />
             {device.created_at && <DetailItem label="Created" value={formatDate(device.created_at)} />}
             {device.modified_at && <DetailItem label="Last Updated" value={formatDate(device.modified_at)} />}

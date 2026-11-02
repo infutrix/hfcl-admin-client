@@ -10,6 +10,11 @@ export const otdrKeys = {
   detail: (id: number | string) => [...otdrKeys.all, "detail", id] as const,
 }
 
+export const vernierKeys = {
+  all: ["verniers"] as const,
+  list: () => [...vernierKeys.all, "list"] as const,
+}
+
 export const cableTypeKeys = {
   all: ["cable-types"] as const,
   list: () => [...cableTypeKeys.all, "list"] as const,

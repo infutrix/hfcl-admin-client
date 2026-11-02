@@ -10,6 +10,8 @@ export const otdrDeviceSchema = z.object({
   model: z.string(),
   serial_number: z.string(),
   plant_id: z.number(),
+  /** Next calibration due date (YYYY-MM-DD); admin panel only, not printed on reports. */
+  calibration_due_date: z.string().nullable().optional(),
   status: z.boolean(),
   created_at: z.string().optional(),
   modified_at: z.string().optional(),
@@ -55,6 +57,12 @@ export const otdrFormSchema = z.object({
     .number({ error: "Plant is required" })
     .int("Plant ID must be an integer")
     .min(1, "Please select a plant"),
+  /** Empty input clears the date. */
+  calibration_due_date: z
+    .string()
+    .nullable()
+    .optional()
+    .transform((v) => (v === "" ? null : v)),
   status: z.boolean(),
 })
 
