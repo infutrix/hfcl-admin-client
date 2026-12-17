@@ -58,7 +58,13 @@ export async function POST(req: NextRequest) {
       : null
 
   const cookieStore = await cookies()
-  const isProd = process.env.NODE_ENV === "production"
+  // Mark cookies Secure only when the dashboard is actually served over HTTPS
+  // (directly or behind a proxy). Browsers drop Secure cookies on plain http,
+  // which made login silently fail on http://<ip> deployments.
+  const protocol =
+    req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() ||
+    req.nextUrl.protocol.replace(":", "")
+  const isHttps = protocol === "https"
 
   if (roleId === NO_ACCESS_ROLE_ID) {
     cookieStore.delete("access_token")
@@ -72,7 +78,7 @@ export async function POST(req: NextRequest) {
   // HTTP-only cookie — not accessible to JavaScript
   cookieStore.set("access_token", parsed.access_token, {
     httpOnly: true,
-    secure: isProd,
+    secure: isHttps,
     sameSite: "strict",
     path: "/",
     maxAge: 60 * 60 * 24, // 24 hours
@@ -81,7 +87,7 @@ export async function POST(req: NextRequest) {
   // Non-httpOnly cookie — readable by client for display (name, email, etc.)
   cookieStore.set("user", JSON.stringify(parsed.user ?? null), {
     httpOnly: false,
-    secure: isProd,
+    secure: isHttps,
     sameSite: "strict",
     path: "/",
     maxAge: 60 * 60 * 24,
