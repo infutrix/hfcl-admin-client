@@ -80,7 +80,7 @@ export function BatchViewPage({ batchId }: { batchId: string }) {
           }}
         />
         <Button variant="outline" asChild>
-          <Link href="/batches">Back to Batch Registry</Link>
+          <Link href="/batches">Back to Batches</Link>
         </Button>
       </div>
     )
@@ -89,25 +89,12 @@ export function BatchViewPage({ batchId }: { batchId: string }) {
   const currentBatch = batch
 
   function handleToggleStatus() {
-    updateBatchMutation.mutate({
-      id: currentBatch.id,
-      data: {
-        plant_id: currentBatch.plant.id,
-        cable_type_id: currentBatch.cable_type.id,
-        cable_profile_id: currentBatch.cable_profile.id,
-        customer_id: currentBatch.customer.id,
-        batch_name: currentBatch.batch_name,
-        batch_code: currentBatch.batch_code,
-        drum_number: currentBatch.drum_number,
-        fiber_type: currentBatch.fiber_type,
-        status: !currentBatch.status,
-      },
-    })
+    updateBatchMutation.mutate({ id: currentBatch.id, data: { status: !currentBatch.status } })
   }
 
   function handleDelete() {
-    toast.warning(`Delete "${currentBatch.batch_name}"?`, {
-      description: "This action cannot be undone.",
+    toast.warning(`Delete "${currentBatch.batch}"?`, {
+      description: "It will no longer be offered to testers. Test sessions already run on it are kept.",
       action: {
         label: "Delete",
         onClick: () => deleteBatchMutation.mutate(currentBatch.id),
@@ -120,10 +107,10 @@ export function BatchViewPage({ batchId }: { batchId: string }) {
     <div className="flex flex-col gap-6">
       <nav className="flex items-center gap-1.5 text-sm text-muted-foreground">
         <Link href="/batches" className="transition-colors hover:text-foreground">
-          Batch Registry
+          Batches
         </Link>
         <ChevronRightIcon className="size-3.5" />
-        <span className="max-w-xs truncate font-medium text-foreground">{currentBatch.batch_name}</span>
+        <span className="max-w-xs truncate font-medium text-foreground">{currentBatch.batch}</span>
       </nav>
 
       <div className="flex items-start justify-between gap-4">
@@ -133,7 +120,7 @@ export function BatchViewPage({ batchId }: { batchId: string }) {
           </Button>
           <div>
             <div className="flex items-center gap-2.5">
-              <h1 className="text-xl font-semibold">{currentBatch.batch_name}</h1>
+              <h1 className="text-xl font-semibold">{currentBatch.batch}</h1>
               <StatusBadge status={currentBatch.status} />
             </div>
             <p className="mt-0.5 font-mono text-sm text-muted-foreground">#{currentBatch.id}</p>
@@ -168,15 +155,13 @@ export function BatchViewPage({ batchId }: { batchId: string }) {
           </h2>
           <Separator />
           <div className="grid grid-cols-2 gap-x-6 gap-y-4">
-            <DetailItem label="System ID" value={String(currentBatch.id)} mono />
-            <DetailItem label="Batch Name" value={currentBatch.batch_name} />
-            <DetailItem label="Batch Code" value={currentBatch.batch_code} mono />
-            <DetailItem label="Drum Number" value={currentBatch.drum_number} mono />
-            <DetailItem label="Fiber Type" value={currentBatch.fiber_type} />
-            <DetailItem label="Plant" value={currentBatch?.plant?.plant_name ?? "Unknown Plant"} />
-            <DetailItem label="Cable Type" value={currentBatch?.cable_type?.name ?? "Unknown Cable Type"} />
-            <DetailItem label="Cable Profile" value={currentBatch?.cable_profile?.cable_profile_name ?? "Unknown Profile"} />
-            <DetailItem label="Customer" value={currentBatch?.customer?.name ?? "Unknown Customer"} />
+            <DetailItem label="Batch / Drum No." value={currentBatch.batch} mono />
+            <DetailItem label="Plant" value={currentBatch.plant?.plant_name ?? "Not set"} />
+            <DetailItem label="SFG Stage" value={currentBatch.sfg_stage?.name ?? "Not set"} />
+            <DetailItem label="Cable Type" value={currentBatch.cable_type?.name ?? "Not set"} />
+            <DetailItem label="Cable Profile" value={currentBatch.cable_profile?.cable_profile_name ?? "Not set"} />
+            <DetailItem label="Fiber Type" value={currentBatch.fiber_type || "Not set"} />
+            <DetailItem label="Customer" value={currentBatch.customer?.name ?? "Not set"} />
           </div>
         </div>
 

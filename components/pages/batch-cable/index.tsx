@@ -18,10 +18,13 @@ import {
   ChevronsLeftIcon,
   ChevronsRightIcon,
   EyeIcon,
+  PlusIcon,
   SearchIcon,
 } from "lucide-react"
+import Link from "next/link"
 
 import { getErrorMessage } from "@/lib/helper/apiClient"
+import { isAdmin, useSessionUser } from "@/lib/auth/session-user"
 import { useBatchCableProfiles } from "@/lib/hooks/use-batch-cables"
 import type { BatchCableProfileListItem } from "@/lib/schema/batch-cable.schema"
 import { Badge } from "@/components/ui/badge"
@@ -83,6 +86,7 @@ function RowActions({ profile, onView }: RowActionsProps) {
 
 const BatchCable = ({ isDashboard }: { isDashboard?: boolean }) => {
   const router = useRouter()
+  const canCreateBatch = isAdmin(useSessionUser())
   const { data: profiles = [], isLoading, isError, error, refetch } = useBatchCableProfiles()
   const [searchQuery, setSearchQuery] = useState("")
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all")
@@ -141,16 +145,10 @@ const BatchCable = ({ isDashboard }: { isDashboard?: boolean }) => {
           className="-ml-2 h-auto px-2"
           onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
         >
-          Batch Name <ArrowUpDownIcon className="ml-1 size-3.5 text-muted-foreground" />
+          Batch / Drum No. <ArrowUpDownIcon className="ml-1 size-3.5 text-muted-foreground" />
         </Button>
       ),
       cell: ({ row }) => <span className="font-medium">{row.original.batch_name}</span>,
-    },
-    {
-      accessorFn: (row) => row.batch?.drum_number,
-      id: "batch_drum_number",
-      header: "Batch Drum No.",
-      cell: ({ row }) => <span className="font-mono text-xs">{row.original.batch?.drum_number ?? "-"}</span>,
     },
     {
       accessorFn: (row) => row.cable_type?.name,
@@ -233,11 +231,21 @@ const BatchCable = ({ isDashboard }: { isDashboard?: boolean }) => {
     <div className="flex flex-col gap-6">
       {
         !isDashboard && (
-          <div>
-            <h1 className="text-xl font-semibold">Batch Cable Profiles</h1>
-            <p className="mt-0.5 text-sm text-muted-foreground">
-              Track mapped batch, cable, customer, stage and OTDR configuration details
-            </p>
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <h1 className="text-xl font-semibold">Batch Cable Profiles</h1>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                Track mapped batch, cable, customer, stage and OTDR configuration details
+              </p>
+            </div>
+            {canCreateBatch && (
+              <Button asChild>
+                <Link href="/batches/add">
+                  <PlusIcon data-icon="inline-start" />
+                  New Batch
+                </Link>
+              </Button>
+            )}
           </div>
         )
       }

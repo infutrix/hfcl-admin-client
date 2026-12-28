@@ -28,6 +28,8 @@ import {
   Grid3x3Icon,
   UserCheckIcon,
   GaugeIcon,
+  Building2Icon,
+  PackageIcon,
 } from "lucide-react"
 import Image from "next/image"
 import type { LoginResponse } from "@/lib/schema/auth.schema"
@@ -64,11 +66,11 @@ const navAdmin = [
     url: "/user-management",
     icon: <UsersIcon />,
   },
-  // {
-  //   title: "Batches",
-  //   url: "/batches",
-  //   icon: <Layers3 />,
-  // },
+  {
+    title: "Customers",
+    url: "/customer-management",
+    icon: <Building2Icon />,
+  },
   // {
   //   title: "Cable Profiles",
   //   url: "/cable-profile-management",
@@ -96,6 +98,11 @@ const cableAdmin = [
 ]
 
 const sessionManagement = [
+  {
+    title: "Batches",
+    url: "/batches",
+    icon: <PackageIcon />,
+  },
   {
     title: "Batch Session",
     url: "/batch-cable",

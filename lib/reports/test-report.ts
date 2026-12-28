@@ -147,7 +147,7 @@ export function buildTestReport(data: BatchSessionReport): TestReport {
       { left: ["Date", fmtReportDate(lastTest ?? session.created_at)], right: ["Inner End Mrkg", pp?.iem ?? ""] },
       { left: ["Cable Length Code", session.batch_name], right: ["Outer End Mrkg", measure(outer)] },
       { left: ["Type of Cable", session.cable_profile_name ?? session.cable_type_name ?? ""], right: ["Phy. Length(m)", measure(physicalLength)] },
-      { left: ["Bobbin/Drum No.", session.drum_number ?? ""] },
+      { left: ["Bobbin/Drum No.", session.batch_name] },
       { left: ["Customer", session.customer_name ?? ""] },
       { left: ["OTDR Serial No.", otdr], right: ["Cable Factor", cableFactor] },
       { left: ["Vernier Serial No.", pp?.vernier_no ?? ""], right: ["Optical Length(m)", measure(opticalLength)] },
@@ -171,6 +171,6 @@ export function buildTestReport(data: BatchSessionReport): TestReport {
 }
 
 export function testReportFilename(data: BatchSessionReport): string {
-  const name = `${data.session.batch_name}_${data.session.drum_number ?? data.session.id}`
+  const name = `${data.session.batch_name}_${data.session.id}`
   return `test-report_${name.replace(/[\\/:*?"<>|\s]+/g, "-")}`
 }

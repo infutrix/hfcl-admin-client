@@ -54,7 +54,7 @@ export function useCreateBatch(options?: CreateBatchOptions) {
   return useMutation({
     mutationFn: (data: CreateBatchPayload) => BatchesRoute.create(data),
     onSuccess: async (data, variables, onMutateResult, context) => {
-      toast.success(`Batch "${data.batch_name}" created successfully.`)
+      toast.success(`Batch "${data.batch}" created successfully.`)
       await queryClient.invalidateQueries({ queryKey: batchKeys.list() })
       options?.onSuccess?.(data, variables, onMutateResult, context)
     },

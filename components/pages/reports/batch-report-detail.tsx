@@ -82,7 +82,6 @@ function ReadingCell({
 
 function SessionInfo({ session }: { session: BatchSessionReport["session"] }) {
   const items: [string, string | null][] = [
-    ["Drum", session.drum_number],
     ["Fiber type", session.fiber_type],
     ["Cable profile", session.cable_profile_name],
     ["Cable type", session.cable_type_name],
@@ -197,7 +196,7 @@ export default function BatchReportDetail({ sessionId }: { sessionId: string }) 
                 <VerificationBadge verifiedBy={data.session.verified_by_name} verifiedAt={data.session.verified_at} />
               </div>
               <p className="mt-0.5 text-sm text-muted-foreground">
-                Fiber-by-wavelength results for session #{data.session.id} · drum {data.session.drum_number ?? "–"}
+                Fiber-by-wavelength results for session #{data.session.id}
               </p>
             </div>
           </div>

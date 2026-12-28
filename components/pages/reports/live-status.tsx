@@ -70,7 +70,7 @@ function SessionCard({ session, now }: { session: LiveStatusData["sessions"][num
         <div className="min-w-0">
           <p className="truncate font-medium">{session.batch_name}</p>
           <p className="truncate text-xs text-muted-foreground">
-            Drum {session.drum_number ?? "–"} · {session.cable_profile_name ?? "–"}
+            {session.cable_profile_name ?? "–"}
           </p>
         </div>
         <StateBadge state={session.state} />

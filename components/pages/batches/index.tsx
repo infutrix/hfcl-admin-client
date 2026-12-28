@@ -157,10 +157,9 @@ const Batches = () => {
     return batches.filter((batch) => {
       const matchesSearch =
         !q ||
-        (batch?.batch_name ?? "").toLowerCase().includes(q) ||
-        (batch?.batch_code ?? "").toLowerCase().includes(q) ||
-        (batch?.drum_number ?? "").toLowerCase().includes(q) ||
+        (batch?.batch ?? "").toLowerCase().includes(q) ||
         (batch?.fiber_type ?? "").toLowerCase().includes(q) ||
+        (batch?.sfg_stage?.name ?? "").toLowerCase().includes(q) ||
         (batch?.plant?.plant_name ?? "").toLowerCase().includes(q) ||
         (batch?.customer?.name ?? "").toLowerCase().includes(q) ||
         (batch?.cable_type?.name ?? "").toLowerCase().includes(q) ||
@@ -185,20 +184,7 @@ const Batches = () => {
   }
 
   function handleToggleStatus(batch: BatchListItem) {
-    updateBatchMutation.mutate({
-      id: batch.id,
-      data: {
-        plant_id: batch.plant.id,
-        cable_type_id: batch.cable_type.id,
-        cable_profile_id: batch.cable_profile.id,
-        customer_id: batch.customer.id,
-        batch_name: batch.batch_name,
-        batch_code: batch.batch_code,
-        drum_number: batch.drum_number,
-        fiber_type: batch.fiber_type,
-        status: !batch.status,
-      },
-    })
+    updateBatchMutation.mutate({ id: batch.id, data: { status: !batch.status } })
   }
 
   function confirmDelete() {
@@ -225,7 +211,7 @@ const Batches = () => {
       size: 48,
     },
     {
-      accessorKey: "batch_name",
+      accessorKey: "batch",
       header: ({ column }) => (
         <Button
           variant="ghost"
@@ -233,20 +219,25 @@ const Batches = () => {
           className="-ml-2 h-auto px-2"
           onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
         >
-          Batch Name <ArrowUpDownIcon className="ml-1 size-3.5 text-muted-foreground" />
+          Batch / Drum No. <ArrowUpDownIcon className="ml-1 size-3.5 text-muted-foreground" />
         </Button>
       ),
-      cell: ({ row }) => <span className="font-medium">{row.original.batch_name}</span>,
+      cell: ({ row }) => <span className="font-mono font-medium">{row.original.batch}</span>,
     },
     {
-      accessorKey: "batch_code",
-      header: "Batch Code",
-      cell: ({ row }) => <span className="font-mono text-xs">{row.original.batch_code}</span>,
+      id: "sfg_stage",
+      header: "SFG Stage",
+      cell: ({ row }) => <span>{row.original.sfg_stage?.name ?? "-"}</span>,
     },
     {
-      accessorKey: "drum_number",
-      header: "Drum No",
-      cell: ({ row }) => <span>{row.original.drum_number}</span>,
+      id: "cable_profile",
+      header: "Cable Profile",
+      cell: ({ row }) => (
+        <div className="flex flex-col">
+          <span>{row.original.cable_profile?.cable_profile_name ?? "-"}</span>
+          <span className="text-xs text-muted-foreground">{row.original.cable_type?.name ?? ""}</span>
+        </div>
+      ),
     },
     {
       accessorKey: "fiber_type",
@@ -320,9 +311,9 @@ const Batches = () => {
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold">Batch Registry</h1>
+          <h1 className="text-xl font-semibold">Batches</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            Manage production batches, cable mapping, and activation status
+            Create batches with their testing configuration. Newest first. Testers pick from active batches.
           </p>
         </div>
         <Button onClick={handleAddNew}>
@@ -344,7 +335,7 @@ const Batches = () => {
         <div className="relative max-w-xs min-w-48 flex-1">
           <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder="Search by batch code, name, plant, customer..."
+            placeholder="Search batch no., profile, customer..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="pl-9"
@@ -462,8 +453,8 @@ const Batches = () => {
             <DialogTitle>Delete Batch</DialogTitle>
             <DialogDescription>
               Are you sure you want to delete
-              <span className="font-medium text-foreground"> &quot;{batchToDelete?.batch_name}&quot;</span>? This action
-              cannot be undone.
+              <span className="font-medium text-foreground"> &quot;{batchToDelete?.batch}&quot;</span>? It will no longer be
+              offered to testers. Test sessions already run on it are kept.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

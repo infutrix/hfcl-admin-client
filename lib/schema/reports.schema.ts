@@ -149,7 +149,6 @@ export interface SessionInfo {
   id: number
   batch_name: string
   batch: string | null
-  drum_number: string | null
   fiber_type: string | null
   /** 0 = pending, 1 = in-progress, 2 = completed */
   status: number
@@ -344,7 +343,6 @@ export interface LiveStatus {
     tested_at: string
     batch_cable_profile_id: number | null
     batch_name: string | null
-    drum_number: string | null
     tested_by: string
   }[]
 }

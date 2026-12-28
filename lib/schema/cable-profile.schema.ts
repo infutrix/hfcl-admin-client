@@ -109,6 +109,7 @@ export const cableProfileSchema = z.object({
 export const cableProfileListItemSchema = cableProfileSchema
 	.omit({ created_by: true, modified_by: true, cable_type: true, wavelength_configs: true })
 	.extend({
+		cable_type: cableTypeRefSchema.nullable().optional(),
 		attributes: z.array(cableProfileAttributeSchema).optional(),
 		created_at: z.string(),
 		modified_at: z.string(),

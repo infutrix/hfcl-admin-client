@@ -303,12 +303,11 @@ export function BatchCableViewPage({ profileId }: { profileId: string }) {
         <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Info</h2>
         <Separator className="my-4" />
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <DetailItem label="Batch" value={profile.batch_name} />
+          <DetailItem label="Batch / Drum No." value={profile.batch_name} mono />
           <DetailItem label="Cable Type" value={profile.cable_type?.name ?? "-"} />
           <DetailItem label="Profile" value={profile.cable_profile?.cable_profile_name ?? "-"} />
           <DetailItem label="Customer" value={profile.customer?.name ?? "-"} />
           <DetailItem label="SFG Stage" value={profile.sfg_stage?.name ?? "-"} />
-          <DetailItem label="Drum Number" value={profile.drum_number} mono />
           <DetailItem label="Fiber Type" value={profile.fiber_type} />
           <DetailItem label="Last Updated" value={formatDate(profile.modified_at)} />
           <DetailItem

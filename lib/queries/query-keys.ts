@@ -45,6 +45,11 @@ export const customerKeys = {
   detail: (id: number | string) => [...customerKeys.all, "detail", id] as const,
 }
 
+export const sfgStageKeys = {
+  all: ["sfg-stages"] as const,
+  list: () => [...sfgStageKeys.all, "list"] as const,
+}
+
 export const batchKeys = {
   all: ["batches"] as const,
   list: () => [...batchKeys.all, "list"] as const,

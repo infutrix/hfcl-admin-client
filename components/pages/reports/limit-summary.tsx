@@ -112,7 +112,6 @@ function RunsTable({ data }: { data: LimitSummary }) {
                   <Link href={`/reports/batches/${run.id}`} className="font-medium hover:underline">
                     {run.batch_name || `Session #${run.id}`}
                   </Link>
-                  <p className="text-xs text-muted-foreground">Drum {run.drum_number ?? "–"}</p>
                 </TableCell>
                 <TableCell className="text-xs">{run.cable_profile_name ?? "–"}</TableCell>
                 {run.by_wavelength.map((w) => (

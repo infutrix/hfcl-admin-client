@@ -43,6 +43,14 @@ export function useSessionUser(): SessionUser | null {
   return useSyncExternalStore(subscribe, getSnapshot, () => null)
 }
 
+const ADMIN_ROLE_ID = 4
+
+/** IT admins create and change batches (the API enforces the same rule). */
+export function isAdmin(user: SessionUser | null): boolean {
+  if (!user) return false
+  return user.role_id === ADMIN_ROLE_ID || (user.role_identifier ?? "").trim().toLowerCase() === "admin"
+}
+
 /** Admins and plant supervisors may verify batch sessions (the API enforces the same rule). */
 export function canVerifyBatches(user: SessionUser | null): boolean {
   if (!user) return false

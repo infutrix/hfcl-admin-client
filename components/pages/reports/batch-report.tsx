@@ -82,7 +82,6 @@ export default function BatchReport() {
       [
         "Session ID",
         "Batch",
-        "Drum",
         "Cable profile",
         "Customer",
         "Plant",
@@ -103,7 +102,6 @@ export default function BatchReport() {
       data.items.map((s) => [
         s.id,
         s.batch_name,
-        s.drum_number,
         s.cable_profile_name,
         s.customer_name,
         s.plant_name,
@@ -152,7 +150,7 @@ export default function BatchReport() {
         <div className="relative w-72">
           <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder="Search batch, drum, profile, customer..."
+            placeholder="Search batch no., profile, customer..."
             value={searchInput}
             onChange={(e) => withPageReset(setSearchInput)(e.target.value)}
             className="h-8 pl-9"
@@ -195,7 +193,7 @@ export default function BatchReport() {
             <Table>
               <TableHeader>
                 <TableRow className="bg-muted/30 hover:bg-muted/30">
-                  <TableHead>Batch / drum</TableHead>
+                  <TableHead>Batch / Drum No.</TableHead>
                   <TableHead>Cable profile</TableHead>
                   <TableHead>Customer / plant</TableHead>
                   <TableHead>Operator</TableHead>
@@ -221,7 +219,6 @@ export default function BatchReport() {
                         <Link href={`/reports/batches/${s.id}`} className="font-medium hover:underline">
                           {s.batch_name}
                         </Link>
-                        <p className="font-mono text-xs text-muted-foreground">{s.drum_number ?? "–"}</p>
                       </TableCell>
                       <TableCell>
                         <p>{s.cable_profile_name ?? "–"}</p>

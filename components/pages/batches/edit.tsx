@@ -1,286 +1,136 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { ArrowLeftIcon, ChevronRightIcon } from "lucide-react"
 
-import {
-  createBatchSchema,
-  type Batch,
-  type CreateBatchPayload,
-} from "@/lib/schema/batch.schema"
+import { createBatchSchema, type Batch, type CreateBatchPayload } from "@/lib/schema/batch.schema"
 import { getErrorMessage } from "@/lib/helper/apiClient"
-import {
-  useBatch,
-  useCreateBatch,
-  useUpdateBatch,
-} from "@/lib/hooks/use-batches"
+import { useBatch, useCreateBatch, useUpdateBatch } from "@/lib/hooks/use-batches"
 import { usePlants } from "@/lib/hooks/use-plants"
 import { useCableTypes } from "@/lib/hooks/use-cable-types"
 import { useCableProfiles } from "@/lib/hooks/use-cable-profiles"
 import { useCustomers } from "@/lib/hooks/use-customers"
+import { useSfgStages } from "@/lib/hooks/use-sfg-stages"
+import { FIBER_TYPE_GROUPS, isKnownFiberType } from "@/lib/data/fiber-types"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 
 type BatchFormState = {
+  batch_name: string
   plant_id: string
+  sfg_stage_id: string
   cable_type_id: string
   cable_profile_id: string
-  customer_id: string
-  batch_name: string
-  batch_code: string
-  drum_number: string
   fiber_type: string
+  customer_id: string
   status: boolean
 }
 
-type SelectOption = {
-  id: string
-  label: string
-}
+type FormErrors = Partial<Record<keyof CreateBatchPayload, string>>
+type Option = { id: string; label: string }
 
 const EMPTY_FORM: BatchFormState = {
+  batch_name: "",
   plant_id: "",
+  sfg_stage_id: "",
   cable_type_id: "",
   cable_profile_id: "",
-  customer_id: "",
-  batch_name: "",
-  batch_code: "",
-  drum_number: "",
   fiber_type: "",
+  customer_id: "",
   status: true,
 }
 
+const OTHER_FIBER_TYPE = "__other__"
+
+const idOf = (ref: { id: number } | null | undefined) => (ref ? String(ref.id) : "")
+
 function buildFormFromBatch(batch: Batch): BatchFormState {
   return {
-    plant_id: String(batch.plant.id),
-    cable_type_id: String(batch.cable_type.id),
-    cable_profile_id: String(batch.cable_profile.id),
-    customer_id: String(batch.customer.id),
-    batch_name: batch.batch_name,
-    batch_code: batch.batch_code,
-    drum_number: batch.drum_number,
-    fiber_type: batch.fiber_type,
+    batch_name: batch.batch,
+    plant_id: idOf(batch.plant),
+    sfg_stage_id: idOf(batch.sfg_stage),
+    cable_type_id: idOf(batch.cable_type),
+    cable_profile_id: idOf(batch.cable_profile),
+    fiber_type: batch.fiber_type ?? "",
+    customer_id: idOf(batch.customer),
     status: batch.status,
   }
 }
 
-function toPayload(formData: BatchFormState): CreateBatchPayload {
+function toPayload(form: BatchFormState): Record<keyof CreateBatchPayload, unknown> {
   return {
-    plant_id: Number(formData.plant_id),
-    cable_type_id: Number(formData.cable_type_id),
-    cable_profile_id: Number(formData.cable_profile_id),
-    customer_id: Number(formData.customer_id),
-    batch_name: formData.batch_name.trim(),
-    batch_code: formData.batch_code.trim(),
-    drum_number: formData.drum_number.trim(),
-    fiber_type: formData.fiber_type.trim(),
-    status: formData.status,
+    batch_name: form.batch_name,
+    plant_id: Number(form.plant_id),
+    sfg_stage_id: Number(form.sfg_stage_id),
+    cable_type_id: Number(form.cable_type_id),
+    cable_profile_id: Number(form.cable_profile_id),
+    fiber_type: form.fiber_type,
+    customer_id: Number(form.customer_id),
+    status: form.status,
   }
 }
 
-function normalizeNumericString(value: unknown): string {
-  if (typeof value === "number" && Number.isFinite(value) && value > 0) {
-    return String(value)
-  }
-
-  if (typeof value === "string") {
-    const parsed = Number(value)
-    if (Number.isFinite(parsed) && parsed > 0) {
-      return String(parsed)
-    }
-  }
-
-  return ""
+/** Keeps the batch's current value selectable even if it has since been deactivated or deleted. */
+function withCurrent(options: Option[], current: Option | null): Option[] {
+  if (!current || !current.id || options.some((o) => o.id === current.id)) return options
+  return [current, ...options]
 }
 
-export function BatchFormPage({
-  batchId,
+function OptionSelect({
+  id,
+  value,
+  onChange,
+  options,
+  placeholder,
+  invalid,
+  disabled,
 }: {
-  batchId?: string
-  initialData?: Batch | null
+  id: string
+  value: string
+  onChange: (value: string) => void
+  options: Option[]
+  placeholder: string
+  invalid: boolean
+  disabled?: boolean
 }) {
-  const router = useRouter()
+  return (
+    <Select value={value} onValueChange={onChange} disabled={disabled}>
+      <SelectTrigger id={id} className="w-full" aria-invalid={invalid}>
+        <SelectValue placeholder={placeholder} />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectGroup>
+          {options.map((option) => (
+            <SelectItem key={option.id} value={option.id}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SelectContent>
+    </Select>
+  )
+}
+
+export function BatchFormPage({ batchId }: { batchId?: string; initialData?: Batch | null }) {
   const isEditing = !!batchId
-
-  const {
-    data: batch,
-    isLoading: isBatchLoading,
-    isError: isBatchError,
-    error: batchError,
-  } = useBatch(isEditing ? batchId : undefined)
-
-  const { data: plants = [] } = usePlants()
-  const { data: cableTypes = [] } = useCableTypes()
-  const { data: cableProfiles = [] } = useCableProfiles()
-  const { data: customers = [] } = useCustomers()
-
-  const createBatchMutation = useCreateBatch({
-    onSuccess: () => router.push("/batches"),
-  })
-  const updateBatchMutation = useUpdateBatch({
-    onSuccess: (_updated, variables) => router.push(`/batches/${variables.id}`),
-  })
-
-  const [formData, setFormData] = useState<BatchFormState>(EMPTY_FORM)
-  const [errors, setErrors] = useState<Partial<Record<keyof CreateBatchPayload, string>>>({})
-
-  const plantOptions = useMemo(() => {
-    const seen = new Set<string>()
-    const options: SelectOption[] = []
-
-    for (const plant of plants) {
-      const id = normalizeNumericString(plant.id)
-      if (!id || seen.has(id)) continue
-      seen.add(id)
-      options.push({ id, label: plant.plant_name })
-    }
-
-    if (batch) {
-      const currentId = normalizeNumericString(batch.plant.id)
-      if (currentId && !seen.has(currentId)) {
-        seen.add(currentId)
-        options.unshift({ id: currentId, label: batch.plant.plant_name })
-      }
-    }
-
-    if (formData.plant_id && !seen.has(formData.plant_id)) {
-      options.unshift({ id: formData.plant_id, label: batch?.plant.plant_name ?? `Plant ${formData.plant_id}` })
-    }
-
-    return options
-  }, [plants, batch, formData.plant_id])
-
-  const customerOptions = useMemo(() => {
-    const seen = new Set<string>()
-    const options: SelectOption[] = []
-
-    for (const customer of customers) {
-      const id = normalizeNumericString(customer.id)
-      if (!id || seen.has(id)) continue
-      seen.add(id)
-      options.push({ id, label: customer.name })
-    }
-
-    if (batch) {
-      const currentId = normalizeNumericString(batch.customer.id)
-      if (currentId && !seen.has(currentId)) {
-        seen.add(currentId)
-        options.unshift({ id: currentId, label: batch.customer.name })
-      }
-    }
-
-    if (formData.customer_id && !seen.has(formData.customer_id)) {
-      options.unshift({ id: formData.customer_id, label: batch?.customer.name ?? `Customer ${formData.customer_id}` })
-    }
-
-    return options
-  }, [customers, batch, formData.customer_id])
-
-  const cableTypeOptions = useMemo(() => {
-    const seen = new Set<string>()
-    const options: SelectOption[] = []
-
-    for (const cableType of cableTypes) {
-      const id = normalizeNumericString(cableType.id)
-      if (!id || seen.has(id)) continue
-      seen.add(id)
-      options.push({ id, label: cableType.name })
-    }
-
-    if (batch) {
-      const currentId = normalizeNumericString(batch.cable_type.id)
-      if (currentId && !seen.has(currentId)) {
-        seen.add(currentId)
-        options.unshift({ id: currentId, label: batch.cable_type.name })
-      }
-    }
-
-    if (formData.cable_type_id && !seen.has(formData.cable_type_id)) {
-      options.unshift({
-        id: formData.cable_type_id,
-        label: batch?.cable_type.name ?? `Cable Type ${formData.cable_type_id}`,
-      })
-    }
-
-    return options
-  }, [cableTypes, batch, formData.cable_type_id])
-
-  const cableProfileOptions = useMemo(() => {
-    const seen = new Set<string>()
-    const options: SelectOption[] = []
-
-    for (const profile of cableProfiles) {
-      const id = normalizeNumericString(profile.id)
-      if (!id || seen.has(id)) continue
-      seen.add(id)
-      options.push({ id, label: profile.cable_profile_name })
-    }
-
-    if (batch) {
-      const currentId = normalizeNumericString(batch.cable_profile.id)
-      if (currentId && !seen.has(currentId)) {
-        seen.add(currentId)
-        options.unshift({ id: currentId, label: batch.cable_profile.cable_profile_name })
-      }
-    }
-
-    if (formData.cable_profile_id && !seen.has(formData.cable_profile_id)) {
-      options.unshift({
-        id: formData.cable_profile_id,
-        label: batch?.cable_profile.cable_profile_name ?? `Cable Profile ${formData.cable_profile_id}`,
-      })
-    }
-
-    return options
-  }, [cableProfiles, batch, formData.cable_profile_id])
-
-  useEffect(() => {
-    if (!isEditing || !batch) return
-    setFormData(buildFormFromBatch(batch))
-  }, [isEditing, batch])
-
-  function handleFieldChange(field: keyof BatchFormState, value: string) {
-    setFormData((prev) => ({ ...prev, [field]: value }))
-
-    if (field in errors) {
-      setErrors((prev) => ({ ...prev, [field]: undefined }))
-    }
-  }
-
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault()
-
-    const payload = toPayload(formData)
-    const result = createBatchSchema.safeParse(payload)
-
-    if (!result.success) {
-      const fieldErrors: Partial<Record<keyof CreateBatchPayload, string>> = {}
-      for (const issue of result.error.issues) {
-        const field = issue.path[0] as keyof CreateBatchPayload
-        if (field && !fieldErrors[field]) fieldErrors[field] = issue.message
-      }
-      setErrors(fieldErrors)
-      return
-    }
-
-    if (isEditing && batchId) {
-      updateBatchMutation.mutate({ id: batchId, data: result.data })
-    } else {
-      createBatchMutation.mutate(result.data)
-    }
-  }
+  const { data: batch, isLoading: isBatchLoading, isError: isBatchError, error: batchError } = useBatch(
+    isEditing ? batchId : undefined
+  )
 
   if (isEditing && isBatchLoading) {
     return (
@@ -297,28 +147,125 @@ export function BatchFormPage({
           {isBatchError ? getErrorMessage(batchError, "Batch not found.") : "Batch not found."}
         </p>
         <Button variant="outline" asChild>
-          <Link href="/batches">Back to Batch Registry</Link>
+          <Link href="/batches">Back to Batches</Link>
         </Button>
       </div>
     )
   }
 
+  // Keyed so the form starts again from the loaded batch instead of syncing it in an effect.
+  return <BatchForm key={batch?.id ?? "new"} batchId={batchId} batch={batch ?? null} />
+}
+
+function BatchForm({ batchId, batch }: { batchId?: string; batch: Batch | null }) {
+  const router = useRouter()
+  const isEditing = !!batchId
+
+  const { data: plants = [] } = usePlants()
+  const { data: sfgStages = [] } = useSfgStages()
+  const { data: cableTypes = [] } = useCableTypes()
+  const { data: cableProfiles = [] } = useCableProfiles()
+  const { data: customers = [] } = useCustomers()
+
+  const createBatchMutation = useCreateBatch({ onSuccess: () => router.push("/batches") })
+  const updateBatchMutation = useUpdateBatch({
+    onSuccess: (_updated, variables) => router.push(`/batches/${variables.id}`),
+  })
+
+  const [formData, setFormData] = useState<BatchFormState>(() => (batch ? buildFormFromBatch(batch) : EMPTY_FORM))
+  const [errors, setErrors] = useState<FormErrors>({})
+  const [fiberTypeIsOther, setFiberTypeIsOther] = useState(
+    () => !!batch?.fiber_type && !isKnownFiberType(batch.fiber_type)
+  )
+
+  const plantOptions = useMemo(
+    () =>
+      withCurrent(
+        plants.map((p) => ({ id: String(p.id), label: p.plant_name })),
+        batch?.plant ? { id: String(batch.plant.id), label: batch.plant.plant_name } : null
+      ),
+    [plants, batch]
+  )
+  const sfgStageOptions = useMemo(
+    () =>
+      withCurrent(
+        sfgStages.filter((s) => s.status).map((s) => ({ id: String(s.id), label: s.name })),
+        batch?.sfg_stage ? { id: String(batch.sfg_stage.id), label: batch.sfg_stage.name } : null
+      ),
+    [sfgStages, batch]
+  )
+  const cableTypeOptions = useMemo(
+    () =>
+      withCurrent(
+        cableTypes.filter((t) => t.status).map((t) => ({ id: String(t.id), label: t.name })),
+        batch?.cable_type ? { id: String(batch.cable_type.id), label: batch.cable_type.name } : null
+      ),
+    [cableTypes, batch]
+  )
+  // Only the profiles of the chosen cable type; the server rejects any other combination.
+  const cableProfileOptions = useMemo(() => {
+    if (!formData.cable_type_id) return []
+    const options = cableProfiles
+      .filter((p) => p.status && !p.deleted && String(p.cable_type?.id ?? "") === formData.cable_type_id)
+      .map((p) => ({ id: String(p.id), label: p.cable_profile_name }))
+    const current =
+      batch?.cable_profile && idOf(batch.cable_type) === formData.cable_type_id
+        ? { id: String(batch.cable_profile.id), label: batch.cable_profile.cable_profile_name }
+        : null
+    return withCurrent(options, current)
+  }, [cableProfiles, batch, formData.cable_type_id])
+  const customerOptions = useMemo(
+    () =>
+      withCurrent(
+        customers.filter((c) => c.status && !c.deleted).map((c) => ({ id: String(c.id), label: c.name })),
+        batch?.customer ? { id: String(batch.customer.id), label: batch.customer.name } : null
+      ),
+    [customers, batch]
+  )
+
+  function setField<K extends keyof BatchFormState>(field: K, value: BatchFormState[K]) {
+    setFormData((prev) => {
+      const next = { ...prev, [field]: value }
+      // A profile of another cable type is no longer valid.
+      if (field === "cable_type_id" && value !== prev.cable_type_id) next.cable_profile_id = ""
+      return next
+    })
+    if (field in errors) setErrors((prev) => ({ ...prev, [field]: undefined }))
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    const result = createBatchSchema.safeParse(toPayload(formData))
+    if (!result.success) {
+      const fieldErrors: FormErrors = {}
+      for (const issue of result.error.issues) {
+        const field = issue.path[0] as keyof CreateBatchPayload
+        if (field && !fieldErrors[field]) fieldErrors[field] = issue.message
+      }
+      setErrors(fieldErrors)
+      return
+    }
+    if (isEditing && batchId) {
+      updateBatchMutation.mutate({ id: batchId, data: result.data })
+    } else {
+      createBatchMutation.mutate(result.data)
+    }
+  }
+
   const isSubmitting = createBatchMutation.isPending || updateBatchMutation.isPending
+  const fiberSelectValue = fiberTypeIsOther ? OTHER_FIBER_TYPE : formData.fiber_type
 
   return (
     <div className="flex flex-col gap-6">
       <nav className="flex items-center gap-1.5 text-sm text-muted-foreground">
         <Link href="/batches" className="transition-colors hover:text-foreground">
-          Batch Registry
+          Batches
         </Link>
         {isEditing && batch && (
           <>
             <ChevronRightIcon className="size-3.5" />
-            <Link
-              href={`/batches/${batch.id}`}
-              className="max-w-xs truncate transition-colors hover:text-foreground"
-            >
-              {batch.batch_name}
+            <Link href={`/batches/${batch.id}`} className="max-w-xs truncate transition-colors hover:text-foreground">
+              {batch.batch}
             </Link>
           </>
         )}
@@ -333,200 +280,168 @@ export function BatchFormPage({
         <div>
           <h1 className="text-xl font-semibold">{isEditing ? "Edit Batch" : "Add New Batch"}</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            {isEditing
-              ? `Update details for ${batch?.batch_name}`
-              : "Fill in the details to register a new batch."}
+            Set the batch&apos;s full testing configuration. Testers pick the batch and only choose the OTDR device and
+            vernier caliper.
           </p>
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-6 rounded-2xl border border-border/60 bg-card p-6">
-        <div className="grid grid-cols-2 gap-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="batch-name">
-              Batch Name <span className="text-destructive">*</span>
-            </Label>
-            <Input
-              id="batch-name"
-              placeholder="e.g. Batch A"
-              value={formData.batch_name}
-              onChange={(e) => handleFieldChange("batch_name", e.target.value)}
-              aria-invalid={!!errors.batch_name}
-            />
-            {errors.batch_name && <p className="text-xs text-destructive">{errors.batch_name}</p>}
+      <form onSubmit={handleSubmit} className="rounded-2xl border border-border/60 bg-card p-6">
+        <FieldGroup>
+          <div className="grid gap-6 md:grid-cols-2">
+            <Field data-invalid={!!errors.batch_name}>
+              <FieldLabel htmlFor="batch-name">Batch / Drum No.</FieldLabel>
+              <Input
+                id="batch-name"
+                placeholder="e.g. B-2026-0001"
+                value={formData.batch_name}
+                onChange={(e) => setField("batch_name", e.target.value)}
+                aria-invalid={!!errors.batch_name}
+                autoFocus={!isEditing}
+              />
+              <FieldDescription>The batch number is also the drum number. Testers search by it.</FieldDescription>
+              <FieldError>{errors.batch_name}</FieldError>
+            </Field>
+
+            <Field data-invalid={!!errors.plant_id}>
+              <FieldLabel htmlFor="plant-id">Plant</FieldLabel>
+              <OptionSelect
+                id="plant-id"
+                value={formData.plant_id}
+                onChange={(v) => setField("plant_id", v)}
+                options={plantOptions}
+                placeholder="Select a plant"
+                invalid={!!errors.plant_id}
+              />
+              <FieldError>{errors.plant_id}</FieldError>
+            </Field>
+
+            <Field data-invalid={!!errors.sfg_stage_id}>
+              <FieldLabel htmlFor="sfg-stage-id">SFG Stage</FieldLabel>
+              <OptionSelect
+                id="sfg-stage-id"
+                value={formData.sfg_stage_id}
+                onChange={(v) => setField("sfg_stage_id", v)}
+                options={sfgStageOptions}
+                placeholder="Select an SFG stage"
+                invalid={!!errors.sfg_stage_id}
+              />
+              <FieldError>{errors.sfg_stage_id}</FieldError>
+            </Field>
+
+            <Field data-invalid={!!errors.cable_type_id}>
+              <FieldLabel htmlFor="cable-type-id">Cable Type</FieldLabel>
+              <OptionSelect
+                id="cable-type-id"
+                value={formData.cable_type_id}
+                onChange={(v) => setField("cable_type_id", v)}
+                options={cableTypeOptions}
+                placeholder="Select a cable type"
+                invalid={!!errors.cable_type_id}
+              />
+              <FieldError>{errors.cable_type_id}</FieldError>
+            </Field>
+
+            <Field data-invalid={!!errors.cable_profile_id} data-disabled={!formData.cable_type_id}>
+              <FieldLabel htmlFor="cable-profile-id">Cable Profile</FieldLabel>
+              <OptionSelect
+                id="cable-profile-id"
+                value={formData.cable_profile_id}
+                onChange={(v) => setField("cable_profile_id", v)}
+                options={cableProfileOptions}
+                placeholder={formData.cable_type_id ? "Select a cable profile" : "Select a cable type first"}
+                invalid={!!errors.cable_profile_id}
+                disabled={!formData.cable_type_id}
+              />
+              {formData.cable_type_id && cableProfileOptions.length === 0 && (
+                <FieldDescription>No active cable profile uses this cable type.</FieldDescription>
+              )}
+              <FieldError>{errors.cable_profile_id}</FieldError>
+            </Field>
+
+            <Field data-invalid={!!errors.fiber_type}>
+              <FieldLabel htmlFor="fiber-type">Fiber Type</FieldLabel>
+              <Select
+                value={fiberSelectValue}
+                onValueChange={(next) => {
+                  setFiberTypeIsOther(next === OTHER_FIBER_TYPE)
+                  setField("fiber_type", next === OTHER_FIBER_TYPE ? "" : next)
+                }}
+              >
+                <SelectTrigger id="fiber-type" className="w-full" aria-invalid={!!errors.fiber_type}>
+                  <SelectValue placeholder="Select a fiber type" />
+                </SelectTrigger>
+                <SelectContent>
+                  {FIBER_TYPE_GROUPS.map((group) => (
+                    <SelectGroup key={group.label}>
+                      <SelectLabel>{group.label}</SelectLabel>
+                      {group.types.map((type) => (
+                        <SelectItem key={type} value={type}>
+                          {type}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  ))}
+                  <SelectSeparator />
+                  <SelectGroup>
+                    <SelectItem value={OTHER_FIBER_TYPE}>Other (type manually)</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+              {fiberTypeIsOther && (
+                <Input
+                  aria-label="Fiber type"
+                  placeholder="Type the fiber type"
+                  value={formData.fiber_type}
+                  maxLength={100}
+                  onChange={(e) => setField("fiber_type", e.target.value)}
+                  aria-invalid={!!errors.fiber_type}
+                />
+              )}
+              <FieldError>{errors.fiber_type}</FieldError>
+            </Field>
+
+            <Field data-invalid={!!errors.customer_id}>
+              <FieldLabel htmlFor="customer-id">Customer</FieldLabel>
+              <OptionSelect
+                id="customer-id"
+                value={formData.customer_id}
+                onChange={(v) => setField("customer_id", v)}
+                options={customerOptions}
+                placeholder="Select a customer"
+                invalid={!!errors.customer_id}
+              />
+              <FieldDescription>
+                Customer missing?{" "}
+                <Link href="/customer-management/add" className="underline underline-offset-4">
+                  Add a customer
+                </Link>
+              </FieldDescription>
+              <FieldError>{errors.customer_id}</FieldError>
+            </Field>
+
+            <Field orientation="horizontal">
+              <Checkbox
+                id="status"
+                checked={formData.status}
+                onCheckedChange={(checked) => setField("status", checked === true)}
+              />
+              <FieldLabel htmlFor="status" className="font-normal">
+                Active (shown to testers)
+              </FieldLabel>
+            </Field>
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="batch-code">
-              Batch Code <span className="text-destructive">*</span>
-            </Label>
-            <Input
-              id="batch-code"
-              placeholder="e.g. BC101"
-              value={formData.batch_code}
-              onChange={(e) => handleFieldChange("batch_code", e.target.value)}
-              aria-invalid={!!errors.batch_code}
-            />
-            {errors.batch_code && <p className="text-xs text-destructive">{errors.batch_code}</p>}
+          <Separator />
+          <div className="flex items-center gap-3">
+            <Button type="submit" disabled={isSubmitting}>
+              {isSubmitting ? (isEditing ? "Saving..." : "Creating...") : isEditing ? "Save Changes" : "Create Batch"}
+            </Button>
+            <Button type="button" variant="outline" onClick={() => router.back()} disabled={isSubmitting}>
+              Cancel
+            </Button>
           </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="drum-number">
-              Drum Number <span className="text-destructive">*</span>
-            </Label>
-            <Input
-              id="drum-number"
-              placeholder="e.g. D-001"
-              value={formData.drum_number}
-              onChange={(e) => handleFieldChange("drum_number", e.target.value)}
-              aria-invalid={!!errors.drum_number}
-            />
-            {errors.drum_number && <p className="text-xs text-destructive">{errors.drum_number}</p>}
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="fiber-type">
-              Fiber Type <span className="text-destructive">*</span>
-            </Label>
-            <Input
-              id="fiber-type"
-              placeholder="e.g. Single Mode"
-              value={formData.fiber_type}
-              onChange={(e) => handleFieldChange("fiber_type", e.target.value)}
-              aria-invalid={!!errors.fiber_type}
-            />
-            {errors.fiber_type && <p className="text-xs text-destructive">{errors.fiber_type}</p>}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="plant-id">
-              Plant <span className="text-destructive">*</span>
-            </Label>
-            <Select
-              key={`plant-${formData.plant_id}-${plantOptions.length}`}
-              value={formData.plant_id}
-              onValueChange={(value) => handleFieldChange("plant_id", value)}
-            >
-              <SelectTrigger id="plant-id" className="w-full" aria-invalid={!!errors.plant_id}>
-                <SelectValue placeholder="Select a plant" />
-              </SelectTrigger>
-              <SelectContent>
-                {plantOptions.map((plant) => (
-                  <SelectItem key={plant.id} value={plant.id}>
-                    {plant.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {errors.plant_id && <p className="text-xs text-destructive">{errors.plant_id}</p>}
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="customer-id">
-              Customer <span className="text-destructive">*</span>
-            </Label>
-            <Select
-              key={`customer-${formData.customer_id}-${customerOptions.length}`}
-              value={formData.customer_id}
-              onValueChange={(value) => handleFieldChange("customer_id", value)}
-            >
-              <SelectTrigger id="customer-id" className="w-full" aria-invalid={!!errors.customer_id}>
-                <SelectValue placeholder="Select a customer" />
-              </SelectTrigger>
-              <SelectContent>
-                {customerOptions.map((customer) => (
-                  <SelectItem key={customer.id} value={customer.id}>
-                    {customer.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {errors.customer_id && <p className="text-xs text-destructive">{errors.customer_id}</p>}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="cable-type-id">
-              Cable Type <span className="text-destructive">*</span>
-            </Label>
-            <Select
-              key={`cable-type-${formData.cable_type_id}-${cableTypeOptions.length}`}
-              value={formData.cable_type_id}
-              onValueChange={(value) => handleFieldChange("cable_type_id", value)}
-            >
-              <SelectTrigger id="cable-type-id" className="w-full" aria-invalid={!!errors.cable_type_id}>
-                <SelectValue placeholder="Select a cable type" />
-              </SelectTrigger>
-              <SelectContent>
-                {cableTypeOptions.map((cableType) => (
-                  <SelectItem key={cableType.id} value={cableType.id}>
-                    {cableType.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {errors.cable_type_id && <p className="text-xs text-destructive">{errors.cable_type_id}</p>}
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="cable-profile-id">
-              Cable Profile <span className="text-destructive">*</span>
-            </Label>
-            <Select
-              key={`cable-profile-${formData.cable_profile_id}-${cableProfileOptions.length}`}
-              value={formData.cable_profile_id}
-              onValueChange={(value) => handleFieldChange("cable_profile_id", value)}
-            >
-              <SelectTrigger id="cable-profile-id" className="w-full" aria-invalid={!!errors.cable_profile_id}>
-                <SelectValue placeholder="Select a cable profile" />
-              </SelectTrigger>
-              <SelectContent>
-                {cableProfileOptions.map((profile) => (
-                  <SelectItem key={profile.id} value={profile.id}>
-                    {profile.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {errors.cable_profile_id && <p className="text-xs text-destructive">{errors.cable_profile_id}</p>}
-          </div>
-        </div>
-
-        <div className="space-y-1.5">
-          <Label htmlFor="status">Status</Label>
-          <div className="flex items-center gap-2 pt-1">
-            <Checkbox
-              id="status"
-              checked={formData.status}
-              onCheckedChange={(checked) =>
-                setFormData((prev) => ({ ...prev, status: checked === true }))
-              }
-            />
-            <span className="text-sm">{formData.status ? "Active" : "Inactive"}</span>
-          </div>
-          {errors.status && <p className="text-xs text-destructive">{errors.status}</p>}
-        </div>
-
-        <Separator />
-        <div className="flex items-center gap-3">
-          <Button type="submit" disabled={isSubmitting}>
-            {isSubmitting
-              ? isEditing
-                ? "Saving..."
-                : "Creating..."
-              : isEditing
-                ? "Save Changes"
-                : "Create Batch"}
-          </Button>
-          <Button type="button" variant="outline" onClick={() => router.back()} disabled={isSubmitting}>
-            Cancel
-          </Button>
-        </div>
+        </FieldGroup>
       </form>
     </div>
   )
