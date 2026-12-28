@@ -10,15 +10,18 @@ import {
   PowerIcon,
   PowerOffIcon,
   Trash2Icon,
+  UnlockIcon,
 } from "lucide-react"
 
 import { getErrorMessage } from "@/lib/helper/apiClient"
 import {
   useBatch,
   useDeleteBatch,
+  useReleaseBatch,
   useUpdateBatch,
 } from "@/lib/hooks/use-batches"
 import type { Batch } from "@/lib/schema/batch.schema"
+import { verifierName } from "@/components/pages/reports/verification"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ErrorState } from "@/components/ui/error-state"
@@ -60,6 +63,7 @@ export function BatchViewPage({ batchId }: { batchId: string }) {
   const router = useRouter()
   const { data: batch, isLoading, isError, error, refetch } = useBatch(batchId)
   const updateBatchMutation = useUpdateBatch()
+  const releaseBatchMutation = useReleaseBatch()
   const deleteBatchMutation = useDeleteBatch({
     onSuccess: () => {
       router.push("/batches")
@@ -90,6 +94,17 @@ export function BatchViewPage({ batchId }: { batchId: string }) {
 
   function handleToggleStatus() {
     updateBatchMutation.mutate({ id: currentBatch.id, data: { status: !currentBatch.status } })
+  }
+
+  function handleRelease() {
+    toast.warning(`Release "${currentBatch.batch}"?`, {
+      description: `${verifierName(currentBatch.assigned_to)} will no longer hold it, and any tester can pick it up. Results already saved are kept.`,
+      action: {
+        label: "Release",
+        onClick: () => releaseBatchMutation.mutate(currentBatch.id),
+      },
+      cancel: { label: "Cancel", onClick: () => {} },
+    })
   }
 
   function handleDelete() {
@@ -128,6 +143,11 @@ export function BatchViewPage({ batchId }: { batchId: string }) {
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
+          {currentBatch.assigned_to && (
+            <Button variant="outline" size="sm" onClick={handleRelease} disabled={releaseBatchMutation.isPending}>
+              <UnlockIcon />Release
+            </Button>
+          )}
           <Button variant="outline" size="sm" onClick={handleToggleStatus}>
             {currentBatch.status ? (
               <>
@@ -162,6 +182,24 @@ export function BatchViewPage({ batchId }: { batchId: string }) {
             <DetailItem label="Cable Profile" value={currentBatch.cable_profile?.cable_profile_name ?? "Not set"} />
             <DetailItem label="Fiber Type" value={currentBatch.fiber_type || "Not set"} />
             <DetailItem label="Customer" value={currentBatch.customer?.name ?? "Not set"} />
+            <DetailItem
+              label="Testing"
+              value={
+                (currentBatch.testing?.tested_fibers ?? 0) > 0
+                  ? `Started: ${currentBatch.testing?.tested_fibers} fibers tested`
+                  : "Not started"
+              }
+            />
+            <DetailItem
+              label="Picked By"
+              value={
+                currentBatch.assigned_to
+                  ? `${verifierName(currentBatch.assigned_to)}${
+                      currentBatch.assigned_at ? ` · ${formatDate(currentBatch.assigned_at)}` : ""
+                    }`
+                  : "Not picked up"
+              }
+            />
           </div>
         </div>
 
@@ -173,16 +211,9 @@ export function BatchViewPage({ batchId }: { batchId: string }) {
           <div className="grid grid-cols-2 gap-x-6 gap-y-4">
             <DetailItem label="Created" value={formatDate(currentBatch.created_at)} />
             <DetailItem label="Last Updated" value={formatDate(currentBatch.modified_at)} />
-            <DetailItem
-              label="Created By"
-              value={currentBatch.created_by?.id !== undefined ? String(currentBatch.created_by.id) : "N/A"}
-              mono
-            />
-            <DetailItem
-              label="Modified By"
-              value={currentBatch.modified_by?.id !== undefined ? String(currentBatch.modified_by.id) : "N/A"}
-              mono
-            />
+            {/* Batches made before batch audit fields existed have no user recorded. */}
+            <DetailItem label="Created By" value={verifierName(currentBatch.created_by) ?? "Not recorded"} />
+            <DetailItem label="Modified By" value={verifierName(currentBatch.modified_by) ?? "Not recorded"} />
           </div>
         </div>
       </div>

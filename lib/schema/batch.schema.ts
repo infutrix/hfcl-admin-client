@@ -1,6 +1,7 @@
 import { z } from "zod"
 
-const actorSchema = z.object({ id: z.number() })
+// Who created or last changed the batch. Only the batch detail endpoint loads these.
+const actorSchema = z.object({ id: z.number(), first_name: z.string(), last_name: z.string() })
 
 const plantRefSchema = z.object({ id: z.number(), plant_name: z.string() })
 const customerRefSchema = z.object({ id: z.number(), name: z.string() })
@@ -27,6 +28,11 @@ export const batchSchema = z.object({
 	modified_at: z.string(),
 	created_by: actorSchema.nullable().optional(),
 	modified_by: actorSchema.nullable().optional(),
+	/** The tester who picked the batch up in the testing app; only they can test it. */
+	assigned_to: actorSchema.nullable().optional(),
+	assigned_at: z.string().nullable().optional(),
+	/** Above 0 tested_fibers means testing has started on the batch. */
+	testing: z.object({ session_count: z.number(), tested_fibers: z.number() }).optional(),
 })
 
 export const batchListItemSchema = batchSchema
@@ -54,7 +60,10 @@ export const createBatchSchema = z.object({
 	status: z.boolean(),
 })
 
-export const updateBatchSchema = createBatchSchema.partial()
+export const updateBatchSchema = createBatchSchema.partial().extend({
+	/** Confirms deleting test results when changing the cable type or profile of a tested batch. */
+	reset_test_data: z.boolean().optional(),
+})
 
 export type Batch = z.infer<typeof batchSchema>
 export type BatchListItem = z.infer<typeof batchListItemSchema>

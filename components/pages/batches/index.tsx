@@ -34,6 +34,7 @@ import {
   useUpdateBatch,
 } from "@/lib/hooks/use-batches"
 import type { BatchListItem } from "@/lib/schema/batch.schema"
+import { verifierName } from "@/components/pages/reports/verification"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ErrorState } from "@/components/ui/error-state"
@@ -230,14 +231,14 @@ const Batches = () => {
       cell: ({ row }) => <span>{row.original.sfg_stage?.name ?? "-"}</span>,
     },
     {
+      id: "cable_type",
+      header: "Cable Type",
+      cell: ({ row }) => <span>{row.original.cable_type?.name ?? "-"}</span>,
+    },
+    {
       id: "cable_profile",
       header: "Cable Profile",
-      cell: ({ row }) => (
-        <div className="flex flex-col">
-          <span>{row.original.cable_profile?.cable_profile_name ?? "-"}</span>
-          <span className="text-xs text-muted-foreground">{row.original.cable_type?.name ?? ""}</span>
-        </div>
-      ),
+      cell: ({ row }) => <span>{row.original.cable_profile?.cable_profile_name ?? "-"}</span>,
     },
     {
       accessorKey: "fiber_type",
@@ -253,6 +254,27 @@ const Batches = () => {
       id: "customer",
       header: "Customer",
       cell: ({ row }) => <span>{row.original?.customer?.name ?? "Unknown Customer"}</span>,
+    },
+    {
+      id: "assigned_to",
+      header: "Picked By",
+      cell: ({ row }) => (
+        <span className={row.original.assigned_to ? undefined : "text-muted-foreground"}>
+          {verifierName(row.original.assigned_to) ?? "Not picked up"}
+        </span>
+      ),
+    },
+    {
+      id: "testing",
+      header: "Testing",
+      cell: ({ row }) => {
+        const tested = row.original.testing?.tested_fibers ?? 0
+        return tested > 0 ? (
+          <Badge variant="secondary">{tested} fibers tested</Badge>
+        ) : (
+          <span className="text-muted-foreground">Not started</span>
+        )
+      },
     },
     {
       accessorKey: "status",

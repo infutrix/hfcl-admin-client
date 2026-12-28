@@ -23,6 +23,11 @@ export default class BatchesRoute {
 		return api.patch<Batch>(`/batches/${id}`, data)
 	}
 
+	/** Admin only: frees a batch a tester picked up. */
+	static async release(id: number | string): Promise<Batch> {
+		return api.post<Batch>(`/batches/${id}/release`)
+	}
+
 	static async delete(id: number | string): Promise<void> {
 		return api.delete<void>(`/batches/${id}`)
 	}

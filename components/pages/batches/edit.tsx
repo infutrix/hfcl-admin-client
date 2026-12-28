@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
-import { ArrowLeftIcon, ChevronRightIcon } from "lucide-react"
+import { ArrowLeftIcon, ChevronRightIcon, TriangleAlertIcon } from "lucide-react"
+import { toast } from "sonner"
 
 import { createBatchSchema, type Batch, type CreateBatchPayload } from "@/lib/schema/batch.schema"
 import { getErrorMessage } from "@/lib/helper/apiClient"
@@ -14,7 +15,9 @@ import { useCableProfiles } from "@/lib/hooks/use-cable-profiles"
 import { useCustomers } from "@/lib/hooks/use-customers"
 import { useSfgStages } from "@/lib/hooks/use-sfg-stages"
 import { FIBER_TYPE_GROUPS, isKnownFiberType } from "@/lib/data/fiber-types"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import { verifierName } from "@/components/pages/reports/verification"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
@@ -223,6 +226,13 @@ function BatchForm({ batchId, batch }: { batchId?: string; batch: Batch | null }
     [customers, batch]
   )
 
+  // Results saved on the batch so far. The fiber matrix comes from the cable profile, so a new
+  // cable type or profile deletes them (after the admin confirms); other changes keep them.
+  const testedFibers = batch?.testing?.tested_fibers ?? 0
+  const profileChanged =
+    !!batch &&
+    (formData.cable_type_id !== idOf(batch.cable_type) || formData.cable_profile_id !== idOf(batch.cable_profile))
+
   function setField<K extends keyof BatchFormState>(field: K, value: BatchFormState[K]) {
     setFormData((prev) => {
       const next = { ...prev, [field]: value }
@@ -245,11 +255,25 @@ function BatchForm({ batchId, batch }: { batchId?: string; batch: Batch | null }
       setErrors(fieldErrors)
       return
     }
-    if (isEditing && batchId) {
-      updateBatchMutation.mutate({ id: batchId, data: result.data })
-    } else {
+    if (!isEditing || !batchId) {
       createBatchMutation.mutate(result.data)
+      return
     }
+    if (testedFibers > 0 && profileChanged) {
+      // The server refuses this without reset_test_data, so ask first.
+      toast.warning(`Delete ${testedFibers} test result${testedFibers === 1 ? "" : "s"}?`, {
+        description:
+          "Testing has already started on this batch. Changing the cable type or profile deletes the results " +
+          "saved so far, and the tester starts again on the new profile.",
+        action: {
+          label: "Delete & Save",
+          onClick: () => updateBatchMutation.mutate({ id: batchId, data: { ...result.data, reset_test_data: true } }),
+        },
+        cancel: { label: "Cancel", onClick: () => {} },
+      })
+      return
+    }
+    updateBatchMutation.mutate({ id: batchId, data: result.data })
   }
 
   const isSubmitting = createBatchMutation.isPending || updateBatchMutation.isPending
@@ -285,6 +309,20 @@ function BatchForm({ batchId, batch }: { batchId?: string; batch: Batch | null }
           </p>
         </div>
       </div>
+
+      {testedFibers > 0 && (
+        <Alert variant={profileChanged ? "destructive" : "default"}>
+          <TriangleAlertIcon />
+          <AlertTitle>Testing has already started on this batch</AlertTitle>
+          <AlertDescription>
+            {testedFibers} fiber{testedFibers === 1 ? " has" : "s have"} been tested
+            {batch?.assigned_to ? ` by ${verifierName(batch.assigned_to)}` : ""}.{" "}
+            {profileChanged
+              ? "Saving with the new cable type or profile deletes those results, and the tester starts again."
+              : "Changing the cable type or cable profile deletes those results. Other changes keep them."}
+          </AlertDescription>
+        </Alert>
+      )}
 
       <form onSubmit={handleSubmit} className="rounded-2xl border border-border/60 bg-card p-6">
         <FieldGroup>
@@ -339,6 +377,7 @@ function BatchForm({ batchId, batch }: { batchId?: string; batch: Batch | null }
                 placeholder="Select a cable type"
                 invalid={!!errors.cable_type_id}
               />
+              {testedFibers > 0 && <FieldDescription>Changing this deletes the saved test results.</FieldDescription>}
               <FieldError>{errors.cable_type_id}</FieldError>
             </Field>
 
@@ -356,6 +395,7 @@ function BatchForm({ batchId, batch }: { batchId?: string; batch: Batch | null }
               {formData.cable_type_id && cableProfileOptions.length === 0 && (
                 <FieldDescription>No active cable profile uses this cable type.</FieldDescription>
               )}
+              {testedFibers > 0 && <FieldDescription>Changing this deletes the saved test results.</FieldDescription>}
               <FieldError>{errors.cable_profile_id}</FieldError>
             </Field>
 

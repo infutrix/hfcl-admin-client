@@ -113,3 +113,22 @@ export function useDeleteBatch(options?: DeleteBatchOptions) {
     },
   })
 }
+
+/** Frees a picked-up batch so any tester can pick it up again in the testing app. */
+export function useReleaseBatch() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (id: number | string) => BatchesRoute.release(id),
+    onSuccess: async (data, id) => {
+      toast.success(`Batch "${data.batch}" released. Any tester can pick it up now.`)
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: batchKeys.list() }),
+        queryClient.invalidateQueries({ queryKey: batchKeys.detail(id) }),
+      ])
+    },
+    onError: (error) => {
+      toast.error(getErrorMessage(error, "Failed to release batch."))
+    },
+  })
+}
