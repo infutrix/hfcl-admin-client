@@ -1,5 +1,5 @@
-import { notFound } from "next/navigation"
+import { CustomerFormPage } from "@/components/pages/customer-management/edit"
 
 export default function AddCustomerPage() {
-  notFound()
+  return <CustomerFormPage />
 }

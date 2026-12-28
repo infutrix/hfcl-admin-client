@@ -1,9 +1,10 @@
-import { notFound } from "next/navigation"
+import { CustomerViewPage } from "@/components/pages/customer-management/view"
 
 export default async function CustomerDetailPage({
-  params: _params,
+  params,
 }: {
   params: Promise<{ id: string }>
 }) {
-  notFound()
+  const { id } = await params
+  return <CustomerViewPage customerId={id} />
 }

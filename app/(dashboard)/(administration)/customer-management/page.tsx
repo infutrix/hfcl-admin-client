@@ -1,7 +1,5 @@
-import { notFound } from "next/navigation"
+import CustomerManagement from "@/components/pages/customer-management"
 
-const page = () => {
-  notFound()
+export default function Page() {
+  return <CustomerManagement />
 }
-
-export default page

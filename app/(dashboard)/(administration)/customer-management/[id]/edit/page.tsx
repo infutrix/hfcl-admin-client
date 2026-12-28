@@ -1,9 +1,10 @@
-import { notFound } from "next/navigation"
+import { CustomerFormPage } from "@/components/pages/customer-management/edit"
 
 export default async function EditCustomerPage({
-  params: _params,
+  params,
 }: {
   params: Promise<{ id: string }>
 }) {
-  notFound()
+  const { id } = await params
+  return <CustomerFormPage customerId={id} />
 }

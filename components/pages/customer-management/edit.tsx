@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { ArrowLeftIcon, ChevronRightIcon } from "lucide-react"
@@ -50,7 +50,6 @@ export function CustomerFormPage({
   customerId?: string
   initialData?: Customer | null
 }) {
-  const router = useRouter()
   const isEditing = !!customerId
   const {
     data: customer,
@@ -59,6 +58,37 @@ export function CustomerFormPage({
     error: customerError,
   } = useCustomer(isEditing ? customerId : undefined)
 
+  if (isEditing && isCustomerLoading) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-4 py-24">
+        <p className="text-muted-foreground">Loading customer...</p>
+      </div>
+    )
+  }
+
+  if (isEditing && (isCustomerError || !customer)) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-4 py-24">
+        <p className="text-muted-foreground">
+          {isCustomerError
+            ? getErrorMessage(customerError, "Customer not found.")
+            : "Customer not found."}
+        </p>
+        <Button variant="outline" asChild>
+          <Link href="/customer-management">Back to Customer Registry</Link>
+        </Button>
+      </div>
+    )
+  }
+
+  // Keyed so the form starts again from the loaded customer instead of syncing it in an effect.
+  return <CustomerForm key={customer?.id ?? "new"} customerId={customerId} customer={customer ?? null} />
+}
+
+function CustomerForm({ customerId, customer }: { customerId?: string; customer: Customer | null }) {
+  const router = useRouter()
+  const isEditing = !!customerId
+
   const createCustomerMutation = useCreateCustomer({
     onSuccess: () => router.push("/customer-management"),
   })
@@ -66,13 +96,10 @@ export function CustomerFormPage({
     onSuccess: (_updated, variables) => router.push(`/customer-management/${variables.id}`),
   })
 
-  const [formData, setFormData] = useState<CustomerFormState>(EMPTY_FORM)
+  const [formData, setFormData] = useState<CustomerFormState>(() =>
+    customer ? buildFormFromCustomer(customer) : EMPTY_FORM
+  )
   const [errors, setErrors] = useState<Partial<Record<keyof CreateCustomerPayload, string>>>({})
-
-  useEffect(() => {
-    if (!isEditing || !customer) return
-    setFormData(buildFormFromCustomer(customer))
-  }, [isEditing, customer])
 
   function handleFieldChange(field: keyof CustomerFormState, value: string) {
     setFormData((prev) => ({ ...prev, [field]: value }))
@@ -100,29 +127,6 @@ export function CustomerFormPage({
     } else {
       createCustomerMutation.mutate(result.data)
     }
-  }
-
-  if (isEditing && isCustomerLoading) {
-    return (
-      <div className="flex flex-col items-center justify-center gap-4 py-24">
-        <p className="text-muted-foreground">Loading customer...</p>
-      </div>
-    )
-  }
-
-  if (isEditing && (isCustomerError || !customer)) {
-    return (
-      <div className="flex flex-col items-center justify-center gap-4 py-24">
-        <p className="text-muted-foreground">
-          {isCustomerError
-            ? getErrorMessage(customerError, "Customer not found.")
-            : "Customer not found."}
-        </p>
-        <Button variant="outline" asChild>
-          <Link href="/customer-management">Back to Customer Registry</Link>
-        </Button>
-      </div>
-    )
   }
 
   const isSubmitting = createCustomerMutation.isPending || updateCustomerMutation.isPending
