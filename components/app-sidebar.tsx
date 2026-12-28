@@ -21,7 +21,6 @@ import {
   UsersIcon,
   Cable,
   Boxes,
-  Layers3,
   Waves,
   ActivityIcon,
   ChartColumnIcon,
@@ -103,11 +102,6 @@ const sessionManagement = [
     url: "/batches",
     icon: <PackageIcon />,
   },
-  {
-    title: "Batch Session",
-    url: "/batch-cable",
-    icon: <Layers3 />,
-  },
 ]
 
 const navReports = [
@@ -151,9 +145,8 @@ export function AppSidebar({
     ? navAdmin.filter((item) => item.url === "/user-management")
     : navAdmin
   const cableManagementItems = isAdmin ? cableAdmin : []
-  const sessionManagementItems = isPlantOperator
-    ? sessionManagement.filter((item) => item.url === "/batch-cable")
-    : sessionManagement
+  // Batches are managed by admins only; plant supervisors follow testing through the reports.
+  const sessionManagementItems = isAdmin ? sessionManagement : []
 
   return (
     <Sidebar collapsible="offcanvas" {...props}>

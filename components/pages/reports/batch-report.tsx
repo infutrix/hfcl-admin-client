@@ -13,7 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { getErrorMessage } from "@/lib/helper/apiClient"
 import { useBatchReport } from "@/lib/hooks/use-reports"
 import { downloadExcel } from "@/lib/reports/excel"
-import { VerificationBadge } from "@/components/pages/batch-cable/verification"
+import { VerificationBadge } from "@/components/pages/reports/verification"
 import { fmtAgo, fmtDateTime, fmtNumber, fmtPct, SESSION_STATUS_LABEL } from "@/lib/reports/format"
 import { cn } from "@/lib/utils"
 import {

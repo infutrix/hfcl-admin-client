@@ -19,7 +19,7 @@ import type { BatchSessionReport, ReadingStatus } from "@/lib/schema/reports.sch
 import { cn } from "@/lib/utils"
 import { FiberTestHistoryDialog } from "./fiber-test-history"
 import { TestReportSheet } from "./test-report-sheet"
-import { VerificationBadge, VerifyBatchButton } from "@/components/pages/batch-cable/verification"
+import { VerificationBadge, VerifyBatchButton } from "@/components/pages/reports/verification"
 import {
   ChartCard,
   ColorLegend,
