@@ -19,6 +19,11 @@ export default class BatchCableRoute {
 		return api.delete<BatchCableProfile>(`/batch-cable-profiles/${id}/verify`)
 	}
 
+	/** Deletes a batch report (soft delete on the API, admin only). */
+	static async remove(id: number | string): Promise<void> {
+		await api.delete(`/batch-cable-profiles/${id}`)
+	}
+
 	static async getSavedFiberTesting(batchCableProfileId: number | string): Promise<BaseBatchFiberTestingData> {
 		return api.get<BaseBatchFiberTestingData>(`/batch-fiber-testing/saved/${batchCableProfileId}`)
 	}

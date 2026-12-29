@@ -14,6 +14,7 @@ import { getErrorMessage } from "@/lib/helper/apiClient"
 import { useBatchReport } from "@/lib/hooks/use-reports"
 import { downloadExcel } from "@/lib/reports/excel"
 import { VerificationBadge } from "@/components/pages/reports/verification"
+import { DeleteBatchReportButton } from "@/components/pages/reports/delete-batch-report"
 import { fmtAgo, fmtDateTime, fmtNumber, fmtPct, SESSION_STATUS_LABEL } from "@/lib/reports/format"
 import { cn } from "@/lib/utils"
 import {
@@ -46,12 +47,21 @@ function useDebounced<T>(value: T, delay = 350): T {
   return debounced
 }
 
-export default function BatchReport() {
+export default function BatchReport({
+  initialStatus,
+  initialFrom = "",
+  initialTo = "",
+}: {
+  /** Session status code (0 pending, 1 in progress, 2 completed), e.g. from `?status=`. */
+  initialStatus?: number
+  initialFrom?: string
+  initialTo?: string
+} = {}) {
   const [scope, setScope] = useState<ScopeValue>({})
   const [searchInput, setSearchInput] = useState("")
-  const [status, setStatus] = useState<number | undefined>(undefined)
-  const [from, setFrom] = useState("")
-  const [to, setTo] = useState("")
+  const [status, setStatus] = useState<number | undefined>(initialStatus)
+  const [from, setFrom] = useState(initialFrom)
+  const [to, setTo] = useState(initialTo)
   const [page, setPage] = useState(1)
   const search = useDebounced(searchInput.trim())
 
@@ -270,11 +280,20 @@ export default function BatchReport() {
                         <p className="text-muted-foreground">{fmtNumber(s.tests)} tests</p>
                       </TableCell>
                       <TableCell>
-                        <Button variant="ghost" size="icon-sm" asChild aria-label="View fiber grid">
-                          <Link href={`/reports/batches/${s.id}`}>
-                            <EyeIcon />
-                          </Link>
-                        </Button>
+                        <div className="flex items-center gap-1">
+                          <Button variant="ghost" size="icon-sm" asChild aria-label="View fiber grid">
+                            <Link href={`/reports/batches/${s.id}`}>
+                              <EyeIcon />
+                            </Link>
+                          </Button>
+                          <DeleteBatchReportButton
+                            sessionId={s.id}
+                            batchName={s.batch_name}
+                            variant="icon"
+                            // The last row of a later page: step back so the table is not left empty.
+                            onDeleted={() => data.items.length === 1 && setPage((p) => Math.max(1, p - 1))}
+                          />
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))

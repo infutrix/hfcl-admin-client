@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react"
 import { flushSync } from "react-dom"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { ArrowLeftIcon, ChevronLeftIcon, ChevronRightIcon, ImagesIcon, SearchIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -20,6 +21,7 @@ import { cn } from "@/lib/utils"
 import { FiberTestHistoryDialog } from "./fiber-test-history"
 import { TestReportSheet } from "./test-report-sheet"
 import { VerificationBadge, VerifyBatchButton } from "@/components/pages/reports/verification"
+import { DeleteBatchReportButton } from "@/components/pages/reports/delete-batch-report"
 import {
   ChartCard,
   ColorLegend,
@@ -107,6 +109,7 @@ function SessionInfo({ session }: { session: BatchSessionReport["session"] }) {
 }
 
 export default function BatchReportDetail({ sessionId }: { sessionId: string }) {
+  const router = useRouter()
   const { data, isLoading, isError, error, refetch } = useBatchSessionReport(sessionId)
   const [filter, setFilter] = useState<RowFilter>("all")
   const [search, setSearch] = useState("")
@@ -213,6 +216,12 @@ export default function BatchReportDetail({ sessionId }: { sessionId: string }) 
             />
             <ExportButton onClick={exportReport} disabled={data.rows.length === 0} />
             <PrintButton onClick={printReport} disabled={data.rows.length === 0} />
+            <DeleteBatchReportButton
+              sessionId={data.session.id}
+              batchName={data.session.batch_name}
+              // Replace, so Back does not return to the deleted report.
+              onDeleted={() => router.replace("/reports/batches")}
+            />
           </div>
         </div>
 

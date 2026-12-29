@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { getErrorMessage } from "@/lib/helper/apiClient"
-import { batchFiberTestingKeys, reportKeys } from "@/lib/queries/query-keys"
+import { batchFiberTestingKeys, batchKeys, dashboardKeys, reportKeys } from "@/lib/queries/query-keys"
 import { batchCableProfileKeys } from "@/lib/queries/query-keys"
 import BatchCableRoute from "@/lib/routes/batch-cable.route"
 import type { BaseBatchFiberTestingData } from "@/lib/schema/batch-fiber-testing.schema"
@@ -53,6 +53,40 @@ export function useSetBatchVerified() {
     },
     onError: (error, { verified }) => {
       toast.error(getErrorMessage(error, verified ? "Failed to verify the batch session." : "Failed to remove the verification."))
+    },
+  })
+}
+
+/**
+ * Deletes a batch report (admin only). The batch itself stays and can be tested again. The
+ * deleted report's own detail query is left alone so an open detail page does not refetch a 404
+ * before it navigates away.
+ */
+export function useDeleteBatchReport() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ id }: { id: number | string; batchName: string }) => BatchCableRoute.remove(id),
+    onSuccess: async (_data, { id, batchName }) => {
+      toast.success(`Report for batch ${batchName} deleted.`)
+      const deletedDetailKey = JSON.stringify(reportKeys.batchSession(id))
+      const deletedDetailKeyNumeric = JSON.stringify(reportKeys.batchSession(Number(id)))
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: reportKeys.all,
+          predicate: (query) => {
+            const key = JSON.stringify(query.queryKey)
+            return key !== deletedDetailKey && key !== deletedDetailKeyNumeric
+          },
+        }),
+        queryClient.invalidateQueries({ queryKey: batchCableProfileKeys.all }),
+        queryClient.invalidateQueries({ queryKey: batchFiberTestingKeys.all }),
+        queryClient.invalidateQueries({ queryKey: batchKeys.all }),
+        queryClient.invalidateQueries({ queryKey: dashboardKeys.all }),
+      ])
+    },
+    onError: (error, { batchName }) => {
+      toast.error(getErrorMessage(error, `Failed to delete the report for batch ${batchName}.`))
     },
   })
 }
