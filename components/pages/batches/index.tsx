@@ -83,7 +83,7 @@ function StatusBadge({ status }: { status: boolean }) {
 
 function SummaryCard({ label, value, highlight }: { label: string; value: number; highlight?: "green" }) {
   return (
-    <div className="rounded-2xl border border-border/60 bg-card px-5 py-4">
+    <div className="rounded-xl bg-card shadow-card ring-1 ring-border px-5 py-4">
       <p className="text-sm text-muted-foreground">{label}</p>
       <p
         className={`mt-1 text-2xl font-semibold ${
@@ -327,7 +327,7 @@ const Batches = () => {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-xl font-semibold">Batches</h1>
+        <h1 className="text-[1.625rem] leading-tight font-semibold">Batches</h1>
         <p className="mt-0.5 text-sm text-muted-foreground">
           Testers create batches in the QA app. Newest first. Fill in or change a batch&apos;s testing configuration
           here; fields a tester left empty show &quot;-&quot;.
@@ -371,7 +371,7 @@ const Batches = () => {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-border/60">
+      <div className="overflow-hidden rounded-xl bg-card shadow-card ring-1 ring-border">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (

@@ -110,7 +110,7 @@ export function PlantViewPage({ plantId }: { plantId: string }) {
             <ArrowLeftIcon />
           </Button>
           <div>
-            <h1 className="text-xl font-semibold">{plant.plant_name}</h1>
+            <h1 className="text-[1.625rem] leading-tight font-semibold">{plant.plant_name}</h1>
             <p className="text-sm text-muted-foreground font-mono mt-0.5">
               {plant.id} · {plant.location}
             </p>
@@ -140,7 +140,7 @@ export function PlantViewPage({ plantId }: { plantId: string }) {
       {/* Details grid */}
       <div className="grid gap-4 md:grid-cols-2">
         {/* General info card */}
-        <div className="rounded-2xl border border-border/60 bg-card p-5 space-y-4">
+        <div className="rounded-xl bg-card shadow-card ring-1 ring-border p-5 space-y-4">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
             General Information
           </h2>

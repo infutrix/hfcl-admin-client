@@ -457,7 +457,7 @@ const PlantManagement = () => {
       {/* Page header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold">Plant Registry</h1>
+          <h1 className="text-[1.625rem] leading-tight font-semibold">Plant Registry</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
             Manage plant records, devices, and operational status
           </p>
@@ -482,7 +482,7 @@ const PlantManagement = () => {
       </div>
 
       {/* Table */}
-      <div className="rounded-xl border border-border/60 overflow-hidden">
+      <div className="overflow-hidden rounded-xl bg-card shadow-card ring-1 ring-border">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (

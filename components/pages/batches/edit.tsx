@@ -290,7 +290,7 @@ function BatchForm({ batchId, batch }: { batchId: string; batch: Batch }) {
           <ArrowLeftIcon />
         </Button>
         <div>
-          <h1 className="text-xl font-semibold">Edit Batch</h1>
+          <h1 className="text-[1.625rem] leading-tight font-semibold">Edit Batch</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
             Testers create batches in the QA app, so some fields may still be empty. Fill in or change only what you
             need; fields you leave empty stay as they are.
@@ -312,7 +312,7 @@ function BatchForm({ batchId, batch }: { batchId: string; batch: Batch }) {
         </Alert>
       )}
 
-      <form onSubmit={handleSubmit} className="rounded-2xl border border-border/60 bg-card p-6">
+      <form onSubmit={handleSubmit} className="rounded-xl bg-card shadow-card ring-1 ring-border p-6">
         <FieldGroup>
           <div className="grid gap-6 md:grid-cols-2">
             <Field data-invalid={!!errors.batch_name}>

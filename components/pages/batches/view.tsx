@@ -135,7 +135,7 @@ export function BatchViewPage({ batchId }: { batchId: string }) {
           </Button>
           <div>
             <div className="flex items-center gap-2.5">
-              <h1 className="text-xl font-semibold">{currentBatch.batch}</h1>
+              <h1 className="text-[1.625rem] leading-tight font-semibold">{currentBatch.batch}</h1>
               <StatusBadge status={currentBatch.status} />
             </div>
             <p className="mt-0.5 font-mono text-sm text-muted-foreground">#{currentBatch.id}</p>
@@ -169,7 +169,7 @@ export function BatchViewPage({ batchId }: { batchId: string }) {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <div className="space-y-4 rounded-2xl border border-border/60 bg-card p-5">
+        <div className="space-y-4 rounded-xl bg-card shadow-card ring-1 ring-border p-5">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
             Batch Information
           </h2>
@@ -204,7 +204,7 @@ export function BatchViewPage({ batchId }: { batchId: string }) {
           </div>
         </div>
 
-        <div className="space-y-4 rounded-2xl border border-border/60 bg-card p-5">
+        <div className="space-y-4 rounded-xl bg-card shadow-card ring-1 ring-border p-5">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
             Audit Information
           </h2>

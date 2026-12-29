@@ -287,14 +287,14 @@ export function OtdrFormPage({
           <ArrowLeftIcon />
         </Button>
         <div>
-          <h1 className="text-xl font-semibold">{isEditing ? "Edit Device" : "Add New Device"}</h1>
+          <h1 className="text-[1.625rem] leading-tight font-semibold">{isEditing ? "Edit Device" : "Add New Device"}</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
             {isEditing ? `Update details for ${device?.device_name}` : "Fill in the details to register a new OTDR device."}
           </p>
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="rounded-2xl border border-border/60 bg-card p-6 space-y-6">
+      <form onSubmit={handleSubmit} className="rounded-xl bg-card shadow-card ring-1 ring-border p-6 space-y-6">
         {/* Row 1: Device Name & Device ID */}
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-1.5">

@@ -67,7 +67,7 @@ const CableTypesAddPage = () => {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-xl font-semibold">Add Cable Type</h1>
+        <h1 className="text-[1.625rem] leading-tight font-semibold">Add Cable Type</h1>
         <p className="text-sm text-muted-foreground mt-0.5">
           Select a cable type to add it with predefined attributes
         </p>
@@ -104,7 +104,7 @@ const CableTypesAddPage = () => {
 
       {selectedTypeConfig && (
         <div className="flex flex-col gap-4">
-          <div className="rounded-2xl border border-border/60 bg-card p-5 space-y-3">
+          <div className="rounded-xl bg-card shadow-card ring-1 ring-border p-5 space-y-3">
             <div className="flex items-center gap-2">
               <TagsIcon className="size-4 text-muted-foreground" />
               <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">

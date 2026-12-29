@@ -226,7 +226,7 @@ export function CableProfileViewPage({ profileId }: { profileId: string }) {
           </Button>
           <div>
             <div className="flex items-center gap-2.5">
-              <h1 className="text-xl font-semibold">{currentProfile.cable_profile_name}</h1>
+              <h1 className="text-[1.625rem] leading-tight font-semibold">{currentProfile.cable_profile_name}</h1>
               <StatusBadge status={currentProfile.status} />
             </div>
             <p className="text-sm text-muted-foreground font-mono mt-0.5">#{currentProfile.id}</p>
@@ -259,7 +259,7 @@ export function CableProfileViewPage({ profileId }: { profileId: string }) {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <div className="rounded-2xl border border-border/60 bg-card p-5 space-y-4">
+        <div className="rounded-xl bg-card shadow-card ring-1 ring-border p-5 space-y-4">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Profile Details</h2>
           <Separator />
           <div className="grid grid-cols-2 gap-x-6 gap-y-4">
@@ -270,7 +270,7 @@ export function CableProfileViewPage({ profileId }: { profileId: string }) {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-border/60 bg-card p-5 space-y-4">
+        <div className="rounded-xl bg-card shadow-card ring-1 ring-border p-5 space-y-4">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Audit Info</h2>
           <Separator />
           <div className="grid grid-cols-2 gap-x-6 gap-y-4">
@@ -281,7 +281,7 @@ export function CableProfileViewPage({ profileId }: { profileId: string }) {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-border/60 bg-card p-5 space-y-4">
+      <div className="rounded-xl bg-card shadow-card ring-1 ring-border p-5 space-y-4">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Attributes</h2>
         <Separator />
         <div className="space-y-4">
@@ -366,7 +366,7 @@ export function CableProfileViewPage({ profileId }: { profileId: string }) {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-border/60 bg-card p-5 space-y-4">
+      <div className="rounded-xl bg-card shadow-card ring-1 ring-border p-5 space-y-4">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Wavelengths</h2>
         <Separator />
         {!currentProfile.wavelength_configs?.length ? (

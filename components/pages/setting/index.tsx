@@ -93,7 +93,7 @@ const Setting = async () => {
           </CardHeader>
 
           <CardContent className="space-y-6">
-            <div className="flex items-center gap-4 rounded-2xl border border-border/60 bg-muted/20 p-4">
+            <div className="flex items-center gap-4 rounded-xl border bg-muted/30 p-4">
               <Avatar size="lg">
                 <AvatarFallback>{getUserInitials(user)}</AvatarFallback>
               </Avatar>
@@ -173,7 +173,7 @@ const Setting = async () => {
 
             {/* <Separator />
 
-            <div className="rounded-2xl border border-border/60 bg-muted/20 p-4">
+            <div className="rounded-xl border bg-muted/30 p-4">
               <p className="text-sm font-medium">Password requirements</p>
               <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
                 <li>Minimum 8 characters</li>

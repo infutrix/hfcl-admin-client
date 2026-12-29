@@ -257,7 +257,7 @@ function SummaryCard({
   highlight?: "green"
 }) {
   return (
-    <div className="rounded-2xl border border-border/60 bg-card px-5 py-4">
+    <div className="rounded-xl bg-card shadow-card ring-1 ring-border px-5 py-4">
       <p className="text-sm text-muted-foreground">{label}</p>
       <p
         className={`mt-1 text-2xl font-semibold ${
@@ -548,7 +548,7 @@ export default function UserManagement() {
       {/* Page header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold">User Management</h1>
+          <h1 className="text-[1.625rem] leading-tight font-semibold">User Management</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
             Manage user accounts, roles, and plant assignments
           </p>
@@ -601,7 +601,7 @@ export default function UserManagement() {
       </div>
 
       {/* Table */}
-      <div className="rounded-xl border border-border/60 overflow-hidden">
+      <div className="overflow-hidden rounded-xl bg-card shadow-card ring-1 ring-border">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((hg) => (

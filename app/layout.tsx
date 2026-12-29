@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Source_Sans_3, Inter } from "next/font/google";
+import { Figtree } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -7,10 +7,8 @@ import { Toaster } from "@/components/ui/sonner";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { AppErrorBoundary } from "@/components/providers/app-error-boundary";
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-sans' });
-
-const sourceSans3 = Source_Sans_3({
-  variable: "--font-source-sans-3",
+const figtree = Figtree({
+  variable: "--font-sans",
   subsets: ["latin"],
   display: "swap",
 });
@@ -28,9 +26,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={cn("h-full", "antialiased", sourceSans3.variable, "font-sans", inter.variable)}
+      className={cn("h-full", "antialiased", "font-sans", figtree.variable)}
     >
-      <body className="min-h-full flex flex-col font-(family-name:--font-source-sans-3)">
+      <body className="min-h-full flex flex-col">
         <QueryProvider>
           <TooltipProvider>
             <AppErrorBoundary title="The application encountered an unexpected error.">

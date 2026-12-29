@@ -158,7 +158,7 @@ function CustomerForm({ customerId, customer }: { customerId?: string; customer:
           <ArrowLeftIcon />
         </Button>
         <div>
-          <h1 className="text-xl font-semibold">{isEditing ? "Edit Customer" : "Add New Customer"}</h1>
+          <h1 className="text-[1.625rem] leading-tight font-semibold">{isEditing ? "Edit Customer" : "Add New Customer"}</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
             {isEditing
               ? `Update details for ${customer?.name}`
@@ -167,7 +167,7 @@ function CustomerForm({ customerId, customer }: { customerId?: string; customer:
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-6 rounded-2xl border border-border/60 bg-card p-6">
+      <form onSubmit={handleSubmit} className="space-y-6 rounded-xl bg-card shadow-card ring-1 ring-border p-6">
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-1.5">
             <Label htmlFor="customer-name">

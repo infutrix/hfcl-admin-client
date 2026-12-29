@@ -56,7 +56,7 @@ function WavelengthTile({ w, href }: { w: WavelengthSummary; href: LinkProps["hr
     <Link
       href={href}
       title={`Open the testing report for ${w.wavelength_nm} nm in this period`}
-      className={cn(LINK_TILE_CLASS, "flex flex-col gap-3 rounded-xl border border-border/60 bg-card px-4 py-3.5")}
+      className={cn(LINK_TILE_CLASS, "flex flex-col gap-3 rounded-xl bg-card px-5 py-4 shadow-card ring-1 ring-border")}
     >
       <div className="flex items-baseline justify-between gap-2">
         <p className="font-semibold">{w.wavelength_nm} nm</p>

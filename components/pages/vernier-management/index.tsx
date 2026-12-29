@@ -58,7 +58,7 @@ function StatusBadge({ status }: { status: boolean }) {
 
 function SummaryCard({ label, value, tone }: { label: string; value: number; tone?: "red" | "amber" }) {
   return (
-    <div className="rounded-2xl border border-border/60 bg-card px-5 py-4">
+    <div className="rounded-xl bg-card shadow-card ring-1 ring-border px-5 py-4">
       <p className="text-sm text-muted-foreground">{label}</p>
       <p className={`mt-1 text-2xl font-semibold ${
         tone === "red" && value > 0 ? "text-red-600 dark:text-red-400" : tone === "amber" && value > 0 ? "text-amber-600 dark:text-amber-400" : ""
@@ -262,7 +262,7 @@ const VernierManagement = () => {
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold">Vernier Calipers</h1>
+          <h1 className="text-[1.625rem] leading-tight font-semibold">Vernier Calipers</h1>
           <p className="text-sm text-muted-foreground mt-0.5">Manage vernier calipers used for physical parameters and track their calibration due dates</p>
         </div>
         <Button onClick={() => setDialog({ open: true, vernier: null })}><PlusIcon />Add Vernier</Button>
@@ -289,7 +289,7 @@ const VernierManagement = () => {
         </div>
       </div>
 
-      <div className="rounded-xl border border-border/60 overflow-hidden">
+      <div className="overflow-hidden rounded-xl bg-card shadow-card ring-1 ring-border">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((hg) => (

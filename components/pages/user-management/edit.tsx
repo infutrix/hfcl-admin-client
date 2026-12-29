@@ -597,7 +597,7 @@ export function UserFormPage() {
           <ArrowLeftIcon />
         </Button>
         <div>
-          <h1 className="text-xl font-semibold">
+          <h1 className="text-[1.625rem] leading-tight font-semibold">
             {isEditing ? "Edit User" : "Add New User"}
           </h1>
           <p className="text-sm text-muted-foreground mt-0.5">
@@ -610,7 +610,7 @@ export function UserFormPage() {
 
       <form
         onSubmit={handleSubmit}
-        className="rounded-2xl border border-border/60 bg-card p-6 space-y-6"
+        className="rounded-xl bg-card shadow-card ring-1 ring-border p-6 space-y-6"
       >
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-1.5">

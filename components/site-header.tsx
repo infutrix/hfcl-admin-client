@@ -1,72 +1,126 @@
 "use client"
 
+import { Fragment, useEffect, useState } from "react"
+import Link from "next/link"
+import { usePathname, useRouter } from "next/navigation"
+import { SearchIcon } from "lucide-react"
+
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb"
+import { Button } from "@/components/ui/button"
+import {
+  CommandDialog,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command"
+import { Kbd } from "@/components/ui/kbd"
 import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
+import { getBreadcrumbs, getNavGroups } from "@/lib/navigation"
 import type { LoginResponse } from "@/lib/schema/auth.schema"
-import { useEffect, useMemo, useState } from "react"
 
 interface SiteHeaderProps {
   user: LoginResponse["user"] | null
 }
 
-function getIndiaGreeting() {
-  const indiaHour = Number(
-    new Intl.DateTimeFormat("en-IN", {
-      hour: "numeric",
-      hour12: false,
-      timeZone: "Asia/Kolkata",
-    }).format(new Date())
-  )
-
-  if (indiaHour < 12) {
-    return "Good Morning"
-  }
-
-  if (indiaHour < 17) {
-    return "Good Afternoon"
-  }
-
-  return "Good Evening"
-}
-
 export function SiteHeader({ user }: SiteHeaderProps) {
-  const [greeting, setGreeting] = useState("Hello")
+  const pathname = usePathname()
+  const router = useRouter()
+  const [searchOpen, setSearchOpen] = useState(false)
+  const groups = getNavGroups(user?.role_id)
+  const crumbs = getBreadcrumbs(groups, pathname)
 
+  // Ctrl+K / Cmd+K opens the page search from anywhere.
   useEffect(() => {
-    const updateGreeting = () => {
-      setGreeting(getIndiaGreeting())
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() === "k" && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault()
+        setSearchOpen((open) => !open)
+      }
     }
-
-    updateGreeting()
-
-    const interval = window.setInterval(updateGreeting, 60_000)
-    return () => window.clearInterval(interval)
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
   }, [])
 
-  const userName = useMemo(() => {
-    const firstName = user?.first_name?.trim()
-    const lastName = user?.last_name?.trim()
-    const fullName = [firstName, lastName].filter(Boolean).join(" ")
-    return fullName || "there"
-  }, [user?.first_name, user?.last_name])
-
   return (
-    <header data-slot="site-header" className="flex h-(--header-height) shrink-0 items-center gap-2 border-b transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-(--header-height) !py-4">
-      <div className="flex w-full items-center gap-1 px-4 lg:gap-2 lg:px-6">
-        <SidebarTrigger className="-ml-1" />
-        <Separator
-          orientation="vertical"
-          className="mx-2 data-[orientation=vertical]:h-4 pt-9.5"
-        />
-        <div className="leading-tight">
-          <p className="text-sm font-semibold text-foreground">
-            {greeting}, {userName}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            Welcome back, nice to see you again!
-          </p>
-        </div>
-      </div>
+    <header
+      data-slot="site-header"
+      className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-card px-3 md:px-4"
+    >
+      <SidebarTrigger className="-ml-1" />
+      <Separator orientation="vertical" className="mx-1 data-vertical:h-4 data-vertical:self-center" />
+      <Breadcrumb className="min-w-0">
+        <BreadcrumbList>
+          {crumbs.map((crumb, index) => {
+            const last = index === crumbs.length - 1
+            return (
+              <Fragment key={`${crumb.label}-${index}`}>
+                <BreadcrumbItem className={index === 0 && !last ? "hidden md:inline-flex" : undefined}>
+                  {last ? (
+                    <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
+                  ) : crumb.href ? (
+                    <BreadcrumbLink asChild>
+                      <Link href={crumb.href}>{crumb.label}</Link>
+                    </BreadcrumbLink>
+                  ) : (
+                    <span>{crumb.label}</span>
+                  )}
+                </BreadcrumbItem>
+                {!last && <BreadcrumbSeparator className={index === 0 ? "hidden md:block" : undefined} />}
+              </Fragment>
+            )
+          })}
+        </BreadcrumbList>
+      </Breadcrumb>
+
+      <Button
+        variant="outline"
+        className="ml-auto w-9 justify-start text-muted-foreground sm:w-64"
+        onClick={() => setSearchOpen(true)}
+        aria-label="Search pages"
+      >
+        <SearchIcon data-icon="inline-start" />
+        <span className="hidden sm:inline">Search pages</span>
+        <Kbd className="ml-auto hidden sm:inline-flex">Ctrl K</Kbd>
+      </Button>
+
+      <CommandDialog
+        open={searchOpen}
+        onOpenChange={setSearchOpen}
+        title="Search pages"
+        description="Go to a page of the admin console"
+      >
+        <CommandInput placeholder="Type a page name..." />
+        <CommandList>
+          <CommandEmpty>No page matches.</CommandEmpty>
+          {groups.map((group) => (
+            <CommandGroup key={group.label} heading={group.label}>
+              {group.items.map((item) => (
+                <CommandItem
+                  key={item.url}
+                  value={`${group.label} ${item.title}`}
+                  onSelect={() => {
+                    setSearchOpen(false)
+                    router.push(item.url)
+                  }}
+                >
+                  <item.icon />
+                  {item.title}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          ))}
+        </CommandList>
+      </CommandDialog>
     </header>
   )
 }

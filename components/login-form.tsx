@@ -1,8 +1,9 @@
 "use client"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Checkbox } from "@/components/ui/checkbox"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group"
 import { Eye, EyeOff, Loader2, Mail, Lock, ShieldCheck } from "lucide-react"
 import { useEffect, useState } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
@@ -23,7 +24,6 @@ export function LoginForm({
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const [showPassword, setShowPassword] = useState(false)
-  const [keepSignedIn, setKeepSignedIn] = useState(true)
   const [formData, setFormData] = useState<LoginFormData>(EMPTY_FORM)
   const [errors, setErrors] = useState<Partial<Record<keyof LoginFormData, string>>>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -81,10 +81,10 @@ export function LoginForm({
 
       toast.success(`Welcome back, ${response.user.first_name}!`)
       router.push("/")
-    } catch (err: any) {
+    } catch (err) {
       localStorage.removeItem("plant_id")
-      const message =
-        err?.message ?? err?.error ?? "Login failed. Please try again."
+      const { message: errorMessage, error } = (err ?? {}) as { message?: string; error?: string }
+      const message = errorMessage ?? error ?? "Login failed. Please try again."
       toast.error(message)
     } finally {
       setIsSubmitting(false)
@@ -93,115 +93,79 @@ export function LoginForm({
 
   return (
     <div className={cn("flex flex-col gap-8", className)} {...props}>
-      {/* Heading */}
-      <div className="space-y-1">
-        <h1 className="text-3xl font-bold text-gray-900 tracking-tight">Sign in</h1>
-        <p className="text-sm text-gray-500">
-          Use your HFCL corporate credentials to access the console.
-        </p>
+      <div className="flex flex-col gap-1">
+        <h1 className="text-[1.75rem] leading-tight font-semibold">Sign in</h1>
+        <p className="text-sm text-muted-foreground">Use your HFCL corporate credentials to access the console.</p>
       </div>
 
-      <form className="space-y-5" onSubmit={handleSubmit} noValidate>
-        {/* Email */}
-        <div className="space-y-1.5">
-          <label htmlFor="email" className="text-[11px] font-semibold tracking-widest text-gray-500 uppercase">
-            Email
-          </label>
-          <div className="relative">
-            <Mail size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-            <Input
-              id="email"
-              type="email"
-              placeholder="rohan.iyer@hfcl.com"
-              value={formData.email}
-              onChange={(e) => handleChange("email", e.target.value)}
-              className={cn("pl-9 bg-white border-gray-200 h-11", errors.email && "border-destructive")}
-              aria-describedby={errors.email ? "email-error" : undefined}
-            />
-          </div>
-          {errors.email && (
-            <p id="email-error" className="text-destructive text-xs">
-              {errors.email}
-            </p>
-          )}
-        </div>
+      <form onSubmit={handleSubmit} noValidate>
+        <FieldGroup>
+          <Field data-invalid={!!errors.email || undefined}>
+            <FieldLabel htmlFor="email">Work email</FieldLabel>
+            <InputGroup className="h-11">
+              <InputGroupAddon>
+                <Mail />
+              </InputGroupAddon>
+              <InputGroupInput
+                id="email"
+                type="email"
+                autoComplete="email"
+                value={formData.email}
+                onChange={(e) => handleChange("email", e.target.value)}
+                aria-invalid={!!errors.email || undefined}
+                aria-describedby={errors.email ? "email-error" : undefined}
+              />
+            </InputGroup>
+            {errors.email && <FieldError id="email-error">{errors.email}</FieldError>}
+          </Field>
 
-        {/* Password */}
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between">
-            <label htmlFor="password" className="text-[11px] font-semibold tracking-widest text-gray-500 uppercase">
-              Password
-            </label>
-            {/* <button
-              type="button"
-              className="text-sm font-semibold text-[#1a4dab] hover:underline"
-            >
-              Forgot?
-            </button> */}
-          </div>
-          <div className="relative">
-            <Lock size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-            <Input
-              id="password"
-              type={showPassword ? "text" : "password"}
-              value={formData.password}
-              onChange={(e) => handleChange("password", e.target.value)}
-              className={cn("pl-9 pr-10 bg-white border-gray-200 h-11", errors.password && "border-destructive")}
-              aria-describedby={errors.password ? "password-error" : undefined}
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword((prev) => !prev)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-              aria-label={showPassword ? "Hide password" : "Show password"}
-            >
-              {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-            </button>
-          </div>
-          {errors.password && (
-            <p id="password-error" className="text-destructive text-xs">
-              {errors.password}
-            </p>
-          )}
-        </div>
+          <Field data-invalid={!!errors.password || undefined}>
+            <FieldLabel htmlFor="password">Password</FieldLabel>
+            <InputGroup className="h-11">
+              <InputGroupAddon>
+                <Lock />
+              </InputGroupAddon>
+              <InputGroupInput
+                id="password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                value={formData.password}
+                onChange={(e) => handleChange("password", e.target.value)}
+                aria-invalid={!!errors.password || undefined}
+                aria-describedby={errors.password ? "password-error" : undefined}
+              />
+              <InputGroupAddon align="inline-end">
+                <InputGroupButton
+                  size="icon-xs"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? <EyeOff /> : <Eye />}
+                </InputGroupButton>
+              </InputGroupAddon>
+            </InputGroup>
+            {errors.password && <FieldError id="password-error">{errors.password}</FieldError>}
+          </Field>
 
-        {/* Keep me signed in + version */}
-        <div className="flex items-center justify-between">
-          {/* <label className="flex items-center gap-2 cursor-pointer select-none">
-            <Checkbox
-              checked={keepSignedIn}
-              onCheckedChange={(val) => setKeepSignedIn(val === true)}
-            />
-            <span className="text-sm text-gray-600">Keep me signed in</span>
-          </label> */}
-          {/* <span className="text-xs text-gray-400">v 2.4.1</span> */}
-        </div>
+          <Button type="submit" size="lg" disabled={isSubmitting} className="h-11 w-full">
+            {isSubmitting ? (
+              <>
+                <Loader2 data-icon="inline-start" className="animate-spin" />
+                Signing in...
+              </>
+            ) : (
+              "Sign in"
+            )}
+          </Button>
 
-        {/* Submit */}
-        <Button
-          type="submit"
-          disabled={isSubmitting}
-          className="w-full h-11 bg-[#1a4dab] hover:bg-[#1540a0] text-white font-semibold text-sm"
-        >
-          {isSubmitting ? (
-            <>
-              <Loader2 className="size-4 animate-spin" />
-              Signing in...
-            </>
-          ) : (
-            "Login"
-          )}
-        </Button>
-
-        {/* Security notice */}
-        <div className="flex items-start gap-2.5 rounded-lg border border-green-200 bg-green-50 px-4 py-3">
-          <ShieldCheck size={15} className="mt-0.5 shrink-0 text-green-600" />
-          <p className="text-xs text-gray-500 leading-relaxed">
-            Restricted system. All access is logged and monitored for compliance with HFCL IT security policy.
-          </p>
-        </div>
+          <Alert>
+            <ShieldCheck />
+            <AlertDescription>
+              Restricted system. All access is logged and monitored for compliance with HFCL IT security policy.
+            </AlertDescription>
+          </Alert>
+        </FieldGroup>
       </form>
     </div>
   )
 }
-

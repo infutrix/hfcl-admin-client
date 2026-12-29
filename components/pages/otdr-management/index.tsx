@@ -60,7 +60,7 @@ function StatusBadge({ status }: { status: OtdrDevice["status"] }) {
 
 function SummaryCard({ label, value, highlight }: { label: string; value: number; highlight?: "green" }) {
   return (
-    <div className="rounded-2xl border border-border/60 bg-card px-5 py-4">
+    <div className="rounded-xl bg-card shadow-card ring-1 ring-border px-5 py-4">
       <p className="text-sm text-muted-foreground">{label}</p>
       <p className={`mt-1 text-2xl font-semibold ${highlight === "green" ? "text-green-600 dark:text-green-400" : ""}`}>
         {value}
@@ -277,7 +277,7 @@ const OTDRManagement = () => {
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold">OTDR Device Registry</h1>
+          <h1 className="text-[1.625rem] leading-tight font-semibold">OTDR Device Registry</h1>
           <p className="text-sm text-muted-foreground mt-0.5">Manage OTDR devices, connectivity settings, and operational status</p>
         </div>
         <Button onClick={handleAddNew}><PlusIcon />Add Device</Button>
@@ -304,7 +304,7 @@ const OTDRManagement = () => {
         </div>
       </div>
 
-      <div className="rounded-xl border border-border/60 overflow-hidden">
+      <div className="overflow-hidden rounded-xl bg-card shadow-card ring-1 ring-border">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((hg) => (

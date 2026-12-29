@@ -37,15 +37,15 @@ export const REPORT_COLORS = {
   pass: "#0ca30c",
   fail: "#d03b3b",
   neutral: "#a8a7a0",
-  volume: { light: "#2a78d6", dark: "#3987e5" },
-  retest: { light: "#eb6834", dark: "#d95926" },
+  volume: { light: "#4845ad", dark: "#8480ea" },
+  retest: { light: "#cf7a0a", dark: "#c98220" },
   series: [
-    { light: "#2a78d6", dark: "#3987e5" },
-    { light: "#eb6834", dark: "#d95926" },
-    { light: "#1baf7a", dark: "#199e70" },
-    { light: "#eda100", dark: "#c98500" },
+    { light: "#4845ad", dark: "#8480ea" },
+    { light: "#cf7a0a", dark: "#c98220" },
+    { light: "#0f9488", dark: "#1f9e8b" },
+    { light: "#a86fd6", dark: "#a77fe0" },
   ],
-  other: { light: "#898781", dark: "#898781" },
+  other: { light: "#bcbcd2", dark: "#56556f" },
 } as const
 
 export const resultChartConfig = {
@@ -68,7 +68,7 @@ export function ReportHeader({
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h1 className="text-xl font-semibold">{title}</h1>
+        <h1 className="text-[1.625rem] leading-tight font-semibold">{title}</h1>
         <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2 print:hidden">{actions}</div> : null}
@@ -90,7 +90,7 @@ export function ChartCard({
   className?: string
 }) {
   return (
-    <Card className={cn("gap-4 rounded-xl border-border/60 py-5 shadow-none", className)}>
+    <Card className={cn("gap-4", className)}>
       <CardHeader className="px-5">
         <CardTitle className="text-base">{title}</CardTitle>
         {description ? <CardDescription>{description}</CardDescription> : null}
@@ -354,9 +354,9 @@ export function KpiTile({
       <p className="text-sm text-muted-foreground">{label}</p>
       <p
         className={cn(
-          "mt-1 text-2xl font-semibold",
-          tone === "pass" && "text-green-700 dark:text-green-500",
-          tone === "fail" && "text-red-700 dark:text-red-400"
+          "mt-1 text-[1.75rem] leading-tight font-semibold tabular-nums",
+          tone === "pass" && "text-success",
+          tone === "fail" && "text-destructive"
         )}
       >
         {value}
@@ -366,7 +366,7 @@ export function KpiTile({
           <span
             className={cn(
               "inline-flex items-center gap-0.5 font-medium",
-              good ? "text-green-700 dark:text-green-500" : "text-red-700 dark:text-red-400"
+              good ? "text-success" : "text-destructive"
             )}
           >
             {delta >= 0 ? <ArrowUpIcon className="size-3" /> : <ArrowDownIcon className="size-3" />}
@@ -390,11 +390,11 @@ export function KpiTile({
   return <div className={KPI_TILE_CLASS}>{content}</div>
 }
 
-const KPI_TILE_CLASS = "rounded-xl border border-border/60 bg-card px-4 py-3.5"
+const KPI_TILE_CLASS = "rounded-xl bg-card px-5 py-4 shadow-card ring-1 ring-border"
 
 /** Hover / keyboard-focus affordance for a tile or card that links to its records. */
 export const LINK_TILE_CLASS =
-  "block outline-none transition-colors hover:border-primary/40 hover:bg-muted/30 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30"
+  "block outline-none transition-shadow hover:ring-primary/30 focus-visible:ring-3 focus-visible:ring-ring/50"
 
 export function KpiGrid({ children, className }: { children: ReactNode; className?: string }) {
   return <div className={cn("grid grid-cols-2 gap-3 md:grid-cols-4", className)}>{children}</div>

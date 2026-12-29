@@ -599,14 +599,14 @@ export function CableProfileFormPage({ profileId }: { profileId?: string }) {
           <ArrowLeftIcon />
         </Button>
         <div>
-          <h1 className="text-xl font-semibold">{isEditing ? "Edit Cable Profile" : "Add New Cable Profile"}</h1>
+          <h1 className="text-[1.625rem] leading-tight font-semibold">{isEditing ? "Edit Cable Profile" : "Add New Cable Profile"}</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
             {isEditing ? `Update details for ${profile?.cable_profile_name}` : "Fill in details to create a cable profile."}
           </p>
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} noValidate className="rounded-2xl border border-border/60 bg-card p-6 space-y-6">
+      <form onSubmit={handleSubmit} noValidate className="rounded-xl bg-card shadow-card ring-1 ring-border p-6 space-y-6">
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-1.5">
             <Label htmlFor="cable-type-id">

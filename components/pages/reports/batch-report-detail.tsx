@@ -194,7 +194,7 @@ export default function BatchReportDetail({ sessionId }: { sessionId: string }) 
             </Button>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-xl font-semibold">{data.session.batch_name}</h1>
+                <h1 className="text-[1.625rem] leading-tight font-semibold">{data.session.batch_name}</h1>
                 <SessionStatusBadge status={data.session.status} />
                 <VerificationBadge verifiedBy={data.session.verified_by_name} verifiedAt={data.session.verified_at} />
               </div>

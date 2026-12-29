@@ -221,7 +221,7 @@ export function UserViewPage() {
           </Button>
           <div>
             <div className="flex items-center gap-2.5">
-              <h1 className="text-xl font-semibold">{user.first_name} {user.last_name}</h1>
+              <h1 className="text-[1.625rem] leading-tight font-semibold">{user.first_name} {user.last_name}</h1>
               <StatusBadge status={user.status} />
               <RoleBadge role={user.role_name} />
             </div>
@@ -263,7 +263,7 @@ export function UserViewPage() {
       {/* Details grid */}
       <div className="grid gap-4 md:grid-cols-2">
         {/* Identity card */}
-        <div className="rounded-2xl border border-border/60 bg-card p-5 space-y-4">
+        <div className="rounded-xl bg-card shadow-card ring-1 ring-border p-5 space-y-4">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
             Account Identity
           </h2>
@@ -277,7 +277,7 @@ export function UserViewPage() {
         </div>
 
         {/* Contact & Access card */}
-        <div className="rounded-2xl border border-border/60 bg-card p-5 space-y-4">
+        <div className="rounded-xl bg-card shadow-card ring-1 ring-border p-5 space-y-4">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
             Contact &amp; Access
           </h2>

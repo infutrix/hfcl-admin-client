@@ -175,7 +175,7 @@ const CableTypes = () => {
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold">Cable Types</h1>
+          <h1 className="text-[1.625rem] leading-tight font-semibold">Cable Types</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
             View all cable types and quickly search by name or attributes
           </p>
@@ -204,7 +204,7 @@ const CableTypes = () => {
         />
       </div>
 
-      <div className="rounded-xl border border-border/60 overflow-hidden">
+      <div className="overflow-hidden rounded-xl bg-card shadow-card ring-1 ring-border">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
