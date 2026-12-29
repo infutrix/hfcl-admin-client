@@ -20,7 +20,6 @@ import {
   EyeIcon,
   MoreHorizontalIcon,
   PencilIcon,
-  PlusIcon,
   PowerIcon,
   PowerOffIcon,
   SearchIcon,
@@ -180,10 +179,6 @@ const Batches = () => {
     router.push(`/batches/${batch.id}/edit`)
   }
 
-  function handleAddNew() {
-    router.push("/batches/add")
-  }
-
   function handleToggleStatus(batch: BatchListItem) {
     updateBatchMutation.mutate({ id: batch.id, data: { status: !batch.status } })
   }
@@ -243,17 +238,17 @@ const Batches = () => {
     {
       accessorKey: "fiber_type",
       header: "Fiber Type",
-      cell: ({ row }) => <span>{row.original.fiber_type}</span>,
+      cell: ({ row }) => <span>{row.original.fiber_type || "-"}</span>,
     },
     {
       id: "plant",
       header: "Plant",
-      cell: ({ row }) => <span>{row.original?.plant?.plant_name ?? "Unknown Plant"}</span>,
+      cell: ({ row }) => <span>{row.original.plant?.plant_name ?? "-"}</span>,
     },
     {
       id: "customer",
       header: "Customer",
-      cell: ({ row }) => <span>{row.original?.customer?.name ?? "Unknown Customer"}</span>,
+      cell: ({ row }) => <span>{row.original.customer?.name ?? "-"}</span>,
     },
     {
       id: "assigned_to",
@@ -331,16 +326,12 @@ const Batches = () => {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold">Batches</h1>
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            Create batches with their testing configuration. Newest first. Testers pick from active batches.
-          </p>
-        </div>
-        <Button onClick={handleAddNew}>
-          <PlusIcon />Add Batch
-        </Button>
+      <div>
+        <h1 className="text-xl font-semibold">Batches</h1>
+        <p className="mt-0.5 text-sm text-muted-foreground">
+          Testers create batches in the QA app. Newest first. Fill in or change a batch&apos;s testing configuration
+          here; fields a tester left empty show &quot;-&quot;.
+        </p>
       </div>
 
       <div className="grid grid-cols-3 gap-4">
@@ -407,7 +398,9 @@ const Batches = () => {
             ) : (
               <TableRow>
                 <TableCell colSpan={columns.length} className="h-32 text-center text-muted-foreground">
-                  No batches found.
+                  {batches.length === 0
+                    ? "No batches yet. Testers create batches from the QA app."
+                    : "No batches match your search or filter."}
                 </TableCell>
               </TableRow>
             )}

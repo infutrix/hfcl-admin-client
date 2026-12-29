@@ -10,14 +10,16 @@ const cableTypeRefSchema = z.object({ id: z.number(), name: z.string() })
 const cableProfileRefSchema = z.object({ id: z.number(), cable_profile_name: z.string() })
 
 /**
- * A batch and its testing configuration, preset by an admin. The batch number is also the drum
- * number. Testers pick the batch and only choose the OTDR device and vernier caliper.
+ * A batch and its testing configuration. The batch number is also the drum number. Testers create
+ * batches in the QA testing app, so any part of the configuration may be missing (null, or an
+ * empty fiber type) until an admin fills it in here.
  */
 export const batchSchema = z.object({
 	id: z.number(),
 	/** Batch number (also the drum number). */
 	batch: z.string(),
-	fiber_type: z.string(),
+	/** Empty (or null) when the tester did not set one. */
+	fiber_type: z.string().nullable(),
 	status: z.boolean(),
 	plant: plantRefSchema.nullable(),
 	customer: customerRefSchema.nullable(),
@@ -41,7 +43,8 @@ export const batchListSchema = z.array(batchListItemSchema)
 const requiredId = (label: string) =>
 	z.number({ error: `${label} is required` }).int().min(1, `${label} is required`)
 
-export const createBatchSchema = z.object({
+/** The batch fields an admin can change. Testers create batches in the QA testing app. */
+const batchFieldsSchema = z.object({
 	batch_name: z
 		.string()
 		.trim()
@@ -60,12 +63,12 @@ export const createBatchSchema = z.object({
 	status: z.boolean(),
 })
 
-export const updateBatchSchema = createBatchSchema.partial().extend({
+/** Like the API's UpdateBatchDto: every field is optional, but a field that is sent must be valid. */
+export const updateBatchSchema = batchFieldsSchema.partial().extend({
 	/** Confirms deleting test results when changing the cable type or profile of a tested batch. */
 	reset_test_data: z.boolean().optional(),
 })
 
 export type Batch = z.infer<typeof batchSchema>
 export type BatchListItem = z.infer<typeof batchListItemSchema>
-export type CreateBatchPayload = z.infer<typeof createBatchSchema>
 export type UpdateBatchPayload = z.infer<typeof updateBatchSchema>

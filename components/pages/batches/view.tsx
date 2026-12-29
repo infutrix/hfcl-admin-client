@@ -176,12 +176,13 @@ export function BatchViewPage({ batchId }: { batchId: string }) {
           <Separator />
           <div className="grid grid-cols-2 gap-x-6 gap-y-4">
             <DetailItem label="Batch / Drum No." value={currentBatch.batch} mono />
-            <DetailItem label="Plant" value={currentBatch.plant?.plant_name ?? "Not set"} />
-            <DetailItem label="SFG Stage" value={currentBatch.sfg_stage?.name ?? "Not set"} />
-            <DetailItem label="Cable Type" value={currentBatch.cable_type?.name ?? "Not set"} />
-            <DetailItem label="Cable Profile" value={currentBatch.cable_profile?.cable_profile_name ?? "Not set"} />
-            <DetailItem label="Fiber Type" value={currentBatch.fiber_type || "Not set"} />
-            <DetailItem label="Customer" value={currentBatch.customer?.name ?? "Not set"} />
+            {/* Batches created by testers in the QA app may have none of these set yet. */}
+            <DetailItem label="Plant" value={currentBatch.plant?.plant_name ?? "-"} />
+            <DetailItem label="SFG Stage" value={currentBatch.sfg_stage?.name ?? "-"} />
+            <DetailItem label="Cable Type" value={currentBatch.cable_type?.name ?? "-"} />
+            <DetailItem label="Cable Profile" value={currentBatch.cable_profile?.cable_profile_name ?? "-"} />
+            <DetailItem label="Fiber Type" value={currentBatch.fiber_type || "-"} />
+            <DetailItem label="Customer" value={currentBatch.customer?.name ?? "-"} />
             <DetailItem
               label="Testing"
               value={

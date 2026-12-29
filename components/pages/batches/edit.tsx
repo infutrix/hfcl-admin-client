@@ -6,9 +6,9 @@ import Link from "next/link"
 import { ArrowLeftIcon, ChevronRightIcon, TriangleAlertIcon } from "lucide-react"
 import { toast } from "sonner"
 
-import { createBatchSchema, type Batch, type CreateBatchPayload } from "@/lib/schema/batch.schema"
+import { updateBatchSchema, type Batch, type UpdateBatchPayload } from "@/lib/schema/batch.schema"
 import { getErrorMessage } from "@/lib/helper/apiClient"
-import { useBatch, useCreateBatch, useUpdateBatch } from "@/lib/hooks/use-batches"
+import { useBatch, useUpdateBatch } from "@/lib/hooks/use-batches"
 import { usePlants } from "@/lib/hooks/use-plants"
 import { useCableTypes } from "@/lib/hooks/use-cable-types"
 import { useCableProfiles } from "@/lib/hooks/use-cable-profiles"
@@ -44,21 +44,12 @@ type BatchFormState = {
   status: boolean
 }
 
-type FormErrors = Partial<Record<keyof CreateBatchPayload, string>>
+type FormErrors = Partial<Record<keyof UpdateBatchPayload, string>>
 type Option = { id: string; label: string }
 
-const EMPTY_FORM: BatchFormState = {
-  batch_name: "",
-  plant_id: "",
-  sfg_stage_id: "",
-  cable_type_id: "",
-  cable_profile_id: "",
-  fiber_type: "",
-  customer_id: "",
-  status: true,
-}
-
 const OTHER_FIBER_TYPE = "__other__"
+
+const ID_FIELDS = ["plant_id", "sfg_stage_id", "cable_type_id", "cable_profile_id", "customer_id"] as const
 
 const idOf = (ref: { id: number } | null | undefined) => (ref ? String(ref.id) : "")
 
@@ -75,17 +66,21 @@ function buildFormFromBatch(batch: Batch): BatchFormState {
   }
 }
 
-function toPayload(form: BatchFormState): Record<keyof CreateBatchPayload, unknown> {
-  return {
-    batch_name: form.batch_name,
-    plant_id: Number(form.plant_id),
-    sfg_stage_id: Number(form.sfg_stage_id),
-    cable_type_id: Number(form.cable_type_id),
-    cable_profile_id: Number(form.cable_profile_id),
-    fiber_type: form.fiber_type,
-    customer_id: Number(form.customer_id),
-    status: form.status,
+/**
+ * Only the fields the admin changed. Batches created by testers in the QA app may have no plant,
+ * customer, SFG stage, cable type, cable profile or fiber type, so fields left empty are not sent
+ * (the API's update takes any subset). A changed field must still be valid: an empty cable
+ * profile after picking a new cable type fails validation as "Cable profile is required".
+ */
+function toChangedPayload(form: BatchFormState, initial: BatchFormState): Record<string, unknown> {
+  const payload: Record<string, unknown> = {}
+  if (form.batch_name.trim() !== initial.batch_name.trim()) payload.batch_name = form.batch_name
+  for (const field of ID_FIELDS) {
+    if (form[field] !== initial[field]) payload[field] = Number(form[field])
   }
+  if (form.fiber_type.trim() !== initial.fiber_type.trim()) payload.fiber_type = form.fiber_type
+  if (form.status !== initial.status) payload.status = form.status
+  return payload
 }
 
 /** Keeps the batch's current value selectable even if it has since been deactivated or deleted. */
@@ -129,13 +124,11 @@ function OptionSelect({
   )
 }
 
-export function BatchFormPage({ batchId }: { batchId?: string; initialData?: Batch | null }) {
-  const isEditing = !!batchId
-  const { data: batch, isLoading: isBatchLoading, isError: isBatchError, error: batchError } = useBatch(
-    isEditing ? batchId : undefined
-  )
+/** Edits a batch. Batches are not created here: testers create them in the QA testing app. */
+export function BatchFormPage({ batchId }: { batchId: string }) {
+  const { data: batch, isLoading: isBatchLoading, isError: isBatchError, error: batchError } = useBatch(batchId)
 
-  if (isEditing && isBatchLoading) {
+  if (isBatchLoading) {
     return (
       <div className="flex flex-col items-center justify-center gap-4 py-24">
         <p className="text-muted-foreground">Loading batch...</p>
@@ -143,7 +136,7 @@ export function BatchFormPage({ batchId }: { batchId?: string; initialData?: Bat
     )
   }
 
-  if (isEditing && (isBatchError || !batch)) {
+  if (isBatchError || !batch) {
     return (
       <div className="flex flex-col items-center justify-center gap-4 py-24">
         <p className="text-muted-foreground">
@@ -157,12 +150,11 @@ export function BatchFormPage({ batchId }: { batchId?: string; initialData?: Bat
   }
 
   // Keyed so the form starts again from the loaded batch instead of syncing it in an effect.
-  return <BatchForm key={batch?.id ?? "new"} batchId={batchId} batch={batch ?? null} />
+  return <BatchForm key={batch.id} batchId={batchId} batch={batch} />
 }
 
-function BatchForm({ batchId, batch }: { batchId?: string; batch: Batch | null }) {
+function BatchForm({ batchId, batch }: { batchId: string; batch: Batch }) {
   const router = useRouter()
-  const isEditing = !!batchId
 
   const { data: plants = [] } = usePlants()
   const { data: sfgStages = [] } = useSfgStages()
@@ -170,15 +162,15 @@ function BatchForm({ batchId, batch }: { batchId?: string; batch: Batch | null }
   const { data: cableProfiles = [] } = useCableProfiles()
   const { data: customers = [] } = useCustomers()
 
-  const createBatchMutation = useCreateBatch({ onSuccess: () => router.push("/batches") })
   const updateBatchMutation = useUpdateBatch({
     onSuccess: (_updated, variables) => router.push(`/batches/${variables.id}`),
   })
 
-  const [formData, setFormData] = useState<BatchFormState>(() => (batch ? buildFormFromBatch(batch) : EMPTY_FORM))
+  const initialForm = useMemo(() => buildFormFromBatch(batch), [batch])
+  const [formData, setFormData] = useState<BatchFormState>(initialForm)
   const [errors, setErrors] = useState<FormErrors>({})
   const [fiberTypeIsOther, setFiberTypeIsOther] = useState(
-    () => !!batch?.fiber_type && !isKnownFiberType(batch.fiber_type)
+    () => !!batch.fiber_type && !isKnownFiberType(batch.fiber_type)
   )
 
   const plantOptions = useMemo(
@@ -245,18 +237,18 @@ function BatchForm({ batchId, batch }: { batchId?: string; batch: Batch | null }
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    const result = createBatchSchema.safeParse(toPayload(formData))
+    const result = updateBatchSchema.safeParse(toChangedPayload(formData, initialForm))
     if (!result.success) {
       const fieldErrors: FormErrors = {}
       for (const issue of result.error.issues) {
-        const field = issue.path[0] as keyof CreateBatchPayload
+        const field = issue.path[0] as keyof UpdateBatchPayload
         if (field && !fieldErrors[field]) fieldErrors[field] = issue.message
       }
       setErrors(fieldErrors)
       return
     }
-    if (!isEditing || !batchId) {
-      createBatchMutation.mutate(result.data)
+    if (Object.keys(result.data).length === 0) {
+      toast.info("No changes to save.")
       return
     }
     if (testedFibers > 0 && profileChanged) {
@@ -276,7 +268,7 @@ function BatchForm({ batchId, batch }: { batchId?: string; batch: Batch | null }
     updateBatchMutation.mutate({ id: batchId, data: result.data })
   }
 
-  const isSubmitting = createBatchMutation.isPending || updateBatchMutation.isPending
+  const isSubmitting = updateBatchMutation.isPending
   const fiberSelectValue = fiberTypeIsOther ? OTHER_FIBER_TYPE : formData.fiber_type
 
   return (
@@ -285,16 +277,12 @@ function BatchForm({ batchId, batch }: { batchId?: string; batch: Batch | null }
         <Link href="/batches" className="transition-colors hover:text-foreground">
           Batches
         </Link>
-        {isEditing && batch && (
-          <>
-            <ChevronRightIcon className="size-3.5" />
-            <Link href={`/batches/${batch.id}`} className="max-w-xs truncate transition-colors hover:text-foreground">
-              {batch.batch}
-            </Link>
-          </>
-        )}
         <ChevronRightIcon className="size-3.5" />
-        <span className="font-medium text-foreground">{isEditing ? "Edit" : "Add Batch"}</span>
+        <Link href={`/batches/${batch.id}`} className="max-w-xs truncate transition-colors hover:text-foreground">
+          {batch.batch}
+        </Link>
+        <ChevronRightIcon className="size-3.5" />
+        <span className="font-medium text-foreground">Edit</span>
       </nav>
 
       <div className="flex items-center gap-3">
@@ -302,10 +290,10 @@ function BatchForm({ batchId, batch }: { batchId?: string; batch: Batch | null }
           <ArrowLeftIcon />
         </Button>
         <div>
-          <h1 className="text-xl font-semibold">{isEditing ? "Edit Batch" : "Add New Batch"}</h1>
+          <h1 className="text-xl font-semibold">Edit Batch</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            Set the batch&apos;s full testing configuration. Testers pick the batch and only choose the OTDR device and
-            vernier caliper.
+            Testers create batches in the QA app, so some fields may still be empty. Fill in or change only what you
+            need; fields you leave empty stay as they are.
           </p>
         </div>
       </div>
@@ -335,7 +323,6 @@ function BatchForm({ batchId, batch }: { batchId?: string; batch: Batch | null }
                 value={formData.batch_name}
                 onChange={(e) => setField("batch_name", e.target.value)}
                 aria-invalid={!!errors.batch_name}
-                autoFocus={!isEditing}
               />
               <FieldDescription>The batch number is also the drum number. Testers search by it.</FieldDescription>
               <FieldError>{errors.batch_name}</FieldError>
@@ -475,7 +462,7 @@ function BatchForm({ batchId, batch }: { batchId?: string; batch: Batch | null }
           <Separator />
           <div className="flex items-center gap-3">
             <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? (isEditing ? "Saving..." : "Creating...") : isEditing ? "Save Changes" : "Create Batch"}
+              {isSubmitting ? "Saving..." : "Save Changes"}
             </Button>
             <Button type="button" variant="outline" onClick={() => router.back()} disabled={isSubmitting}>
               Cancel

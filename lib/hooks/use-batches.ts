@@ -14,7 +14,6 @@ import BatchesRoute from "@/lib/routes/batches.route"
 import type {
   Batch,
   BatchListItem,
-  CreateBatchPayload,
   UpdateBatchPayload,
 } from "@/lib/schema/batch.schema"
 
@@ -43,25 +42,6 @@ export function useBatch(id?: number | string): UseQueryResult<Batch, Error> {
     },
     enabled: id !== undefined && id !== null && String(id).length > 0,
     staleTime: 60 * 1000,
-  })
-}
-
-type CreateBatchOptions = UseMutationOptions<Batch, Error, CreateBatchPayload>
-
-export function useCreateBatch(options?: CreateBatchOptions) {
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: (data: CreateBatchPayload) => BatchesRoute.create(data),
-    onSuccess: async (data, variables, onMutateResult, context) => {
-      toast.success(`Batch "${data.batch}" created successfully.`)
-      await queryClient.invalidateQueries({ queryKey: batchKeys.list() })
-      options?.onSuccess?.(data, variables, onMutateResult, context)
-    },
-    onError: (error, variables, onMutateResult, context) => {
-      toast.error(getErrorMessage(error, "Failed to create batch."))
-      options?.onError?.(error, variables, onMutateResult, context)
-    },
   })
 }
 

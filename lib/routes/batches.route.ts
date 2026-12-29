@@ -2,10 +2,10 @@ import api from "../helper/axiosInstance"
 import type {
 	Batch,
 	BatchListItem,
-	CreateBatchPayload,
 	UpdateBatchPayload,
 } from "../schema/batch.schema"
 
+/** Testers create batches in the QA testing app; the admin panel only lists, changes and deletes them. */
 export default class BatchesRoute {
 	static async getAll(): Promise<BatchListItem[]> {
 		return api.get<BatchListItem[]>("/batches")
@@ -13,10 +13,6 @@ export default class BatchesRoute {
 
 	static async getById(id: number | string): Promise<Batch> {
 		return api.get<Batch>(`/batches/${id}`)
-	}
-
-	static async create(data: CreateBatchPayload): Promise<Batch> {
-		return api.post<Batch>("/batches", data)
 	}
 
 	static async update(id: number | string, data: UpdateBatchPayload): Promise<Batch> {

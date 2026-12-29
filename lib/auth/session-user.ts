@@ -45,7 +45,7 @@ export function useSessionUser(): SessionUser | null {
 
 const ADMIN_ROLE_ID = 4
 
-/** IT admins create and change batches (the API enforces the same rule). */
+/** IT admins change batches (the API enforces the same rule). Testers create batches in the QA app. */
 export function isAdmin(user: SessionUser | null): boolean {
   if (!user) return false
   return user.role_id === ADMIN_ROLE_ID || (user.role_identifier ?? "").trim().toLowerCase() === "admin"
