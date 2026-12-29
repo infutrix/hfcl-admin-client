@@ -30,7 +30,7 @@ import {
   type ScopeValue,
 } from "./shared"
 
-const PAGE_SIZE = 20
+const PAGE_SIZE = 10
 const STATUS_FILTERS: { value: number | undefined; label: string }[] = [
   { value: undefined, label: "All" },
   { value: 1, label: "In progress" },
@@ -305,7 +305,7 @@ export default function BatchReport({
           {data.total > 0 && (
             <div className="flex items-center justify-between text-sm text-muted-foreground">
               <span>
-                Showing {(data.page - 1) * data.page_size + 1}–{Math.min(data.page * data.page_size, data.total)} of{" "}
+                Showing {(data.page - 1) * data.page_size + 1}-{Math.min(data.page * data.page_size, data.total)} of{" "}
                 {fmtNumber(data.total)} sessions
               </span>
               <div className="flex items-center gap-1">
