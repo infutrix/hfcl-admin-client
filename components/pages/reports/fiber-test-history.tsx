@@ -31,10 +31,17 @@ function confidenceText(value: unknown): string {
   return typeof value === "number" ? ` · ${(value * 100).toFixed(1)}%` : ""
 }
 
-function AiPrediction({ response }: { response: unknown }) {
+function AiPrediction({ response, isBackfilled }: { response: unknown; isBackfilled: boolean }) {
   const data = asRecord(response)
   if (!data) {
-    return <p className="text-xs text-muted-foreground">No AI response stored for this test.</p>
+    // Manual mode saves no AI reading; reconstructed attempts never had one stored.
+    return (
+      <p className="text-xs text-muted-foreground">
+        {isBackfilled
+          ? "No AI response stored for this test."
+          : "Manual mode test - fiber picked by the tester, no AI reading."}
+      </p>
+    )
   }
 
   const colors = PREDICTION_LABELS.flatMap(([key, label]) => {
@@ -137,7 +144,7 @@ function TestCard({ test }: { test: FiberTest }) {
           </div>
         )}
 
-        <AiPrediction response={test.ai_response} />
+        <AiPrediction response={test.ai_response} isBackfilled={test.is_backfilled} />
       </div>
     </li>
   )
