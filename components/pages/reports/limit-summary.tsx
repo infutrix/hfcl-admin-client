@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import Link from "next/link"
+import Link, { type LinkProps } from "next/link"
 import { ArrowRightIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -13,7 +13,7 @@ import { fmtAgo, fmtNumber } from "@/lib/reports/format"
 import { addDays, today } from "@/lib/reports/period"
 import type { LimitSummary } from "@/lib/schema/reports.schema"
 import { cn } from "@/lib/utils"
-import { ChartCard, CountChip, PassRateBar } from "./shared"
+import { ChartCard, CountChip, LINK_TILE_CLASS, PassRateBar } from "./shared"
 
 const WINDOWS = [
   { value: "today", label: "Today", days: 1 },
@@ -49,11 +49,15 @@ function headline(w: WavelengthSummary): string {
   return parts.join(" · ")
 }
 
-function WavelengthTile({ w }: { w: WavelengthSummary }) {
+function WavelengthTile({ w, href }: { w: WavelengthSummary; href: LinkProps["href"] }) {
   const max = limitText(w.max_limit_low, w.max_limit_high)
   const min = limitText(w.min_limit_low, w.min_limit_high)
   return (
-    <div className="space-y-3 rounded-xl border border-border/60 bg-card px-4 py-3.5">
+    <Link
+      href={href}
+      title={`Open the testing report for ${w.wavelength_nm} nm in this period`}
+      className={cn(LINK_TILE_CLASS, "flex flex-col gap-3 rounded-xl border border-border/60 bg-card px-4 py-3.5")}
+    >
       <div className="flex items-baseline justify-between gap-2">
         <p className="font-semibold">{w.wavelength_nm} nm</p>
         <p className="text-xs text-muted-foreground">
@@ -77,7 +81,7 @@ function WavelengthTile({ w }: { w: WavelengthSummary }) {
       {w.no_limit > 0 && (
         <p className="text-xs text-muted-foreground">{tests(w.no_limit)} on profiles without a limit</p>
       )}
-    </div>
+    </Link>
   )
 }
 
@@ -137,7 +141,15 @@ export function LimitSummaryOverview() {
   const [windowValue, setWindowValue] = useState<WindowValue>("7d")
   const days = WINDOWS.find((w) => w.value === windowValue)!.days
   const to = today()
-  const { data, isLoading, isError, error, refetch } = useLimitSummary({ from: addDays(to, -(days - 1)), to })
+  const from = addDays(to, -(days - 1))
+  const { data, isLoading, isError, error, refetch } = useLimitSummary({ from, to })
+
+  // Carry the selected window to the reports the tiles and the "All runs" button open.
+  const testingHref: LinkProps["href"] =
+    days === 1
+      ? { pathname: "/reports/testing", query: { period: "daily" } }
+      : { pathname: "/reports/testing", query: { period: "custom", from, to } }
+  const runsHref: LinkProps["href"] = { pathname: "/reports/batches", query: { from, to } }
 
   const windowToggle = (
     <div className="flex items-center gap-2">
@@ -157,8 +169,8 @@ export function LimitSummaryOverview() {
         ))}
       </div>
       <Button variant="outline" size="sm" asChild>
-        <Link href="/reports/batches">
-          All runs <ArrowRightIcon />
+        <Link href={runsHref}>
+          All runs <ArrowRightIcon data-icon="inline-end" />
         </Link>
       </Button>
     </div>
@@ -186,7 +198,7 @@ export function LimitSummaryOverview() {
         <div className="space-y-5">
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {data.by_wavelength.map((w) => (
-              <WavelengthTile key={w.wavelength_nm} w={w} />
+              <WavelengthTile key={w.wavelength_nm} w={w} href={testingHref} />
             ))}
           </div>
           <RunsTable data={data} />

@@ -179,8 +179,24 @@ function BreakdownTable({
   )
 }
 
-export default function TestingReport({ initialKind = "daily" }: { initialKind?: PeriodKind }) {
-  const [period, setPeriod] = useState<PeriodState>(() => defaultPeriod(initialKind))
+export default function TestingReport({
+  initialKind = "daily",
+  initialFrom,
+  initialTo,
+}: {
+  initialKind?: PeriodKind
+  /** Custom range start/end (`YYYY-MM-DD`), used when `initialKind` is "custom". */
+  initialFrom?: string
+  initialTo?: string
+}) {
+  const [period, setPeriod] = useState<PeriodState>(() => {
+    const base = defaultPeriod(initialKind)
+    return {
+      ...base,
+      customFrom: initialFrom ?? base.customFrom,
+      customTo: initialTo ?? initialFrom ?? base.customTo,
+    }
+  })
   const [scope, setScope] = useState<ScopeValue>({})
   const resolved = resolvePeriod(period)
 

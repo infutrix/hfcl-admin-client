@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, type ReactNode } from "react"
+import Link, { type LinkProps } from "next/link"
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -329,6 +330,7 @@ export function KpiTile({
   previous,
   higherIsBetter = true,
   tone,
+  href,
 }: {
   label: string
   value: ReactNode
@@ -338,6 +340,8 @@ export function KpiTile({
   previous?: number | null
   higherIsBetter?: boolean
   tone?: "pass" | "fail"
+  /** Makes the whole tile a link to the records it counts. */
+  href?: LinkProps["href"]
 }) {
   const delta =
     current !== undefined && current !== null && previous !== undefined && previous !== null
@@ -345,8 +349,8 @@ export function KpiTile({
       : null
   const good = delta !== null && (higherIsBetter ? delta >= 0 : delta <= 0)
 
-  return (
-    <div className="rounded-xl border border-border/60 bg-card px-4 py-3.5">
+  const content = (
+    <>
       <p className="text-sm text-muted-foreground">{label}</p>
       <p
         className={cn(
@@ -372,9 +376,25 @@ export function KpiTile({
         )}
         {hint}
       </div>
-    </div>
+    </>
   )
+
+  if (href) {
+    return (
+      <Link href={href} className={cn(KPI_TILE_CLASS, LINK_TILE_CLASS)}>
+        {content}
+      </Link>
+    )
+  }
+
+  return <div className={KPI_TILE_CLASS}>{content}</div>
 }
+
+const KPI_TILE_CLASS = "rounded-xl border border-border/60 bg-card px-4 py-3.5"
+
+/** Hover / keyboard-focus affordance for a tile or card that links to its records. */
+export const LINK_TILE_CLASS =
+  "block outline-none transition-colors hover:border-primary/40 hover:bg-muted/30 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30"
 
 export function KpiGrid({ children, className }: { children: ReactNode; className?: string }) {
   return <div className={cn("grid grid-cols-2 gap-3 md:grid-cols-4", className)}>{children}</div>

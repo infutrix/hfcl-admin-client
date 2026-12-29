@@ -65,3 +65,16 @@ export const SESSION_STATUS_LABEL: Record<number, string> = {
   1: "In progress",
   2: "Completed",
 }
+
+/** `?status=` values the batch report reads from the URL, mapped to session status codes. */
+export const SESSION_STATUS_PARAM = {
+  pending: 0,
+  in_progress: 1,
+  completed: 2,
+} as const
+export type SessionStatusParam = keyof typeof SESSION_STATUS_PARAM
+
+export function parseSessionStatusParam(value: unknown): number | undefined {
+  if (typeof value !== "string" || !Object.hasOwn(SESSION_STATUS_PARAM, value)) return undefined
+  return SESSION_STATUS_PARAM[value as SessionStatusParam]
+}

@@ -15,7 +15,20 @@ import {
   UsersIcon,
   WavesIcon,
 } from "lucide-react"
+import Link, { type LinkProps } from "next/link"
 import { useDashboardSummary } from "@/lib/hooks/use-dashboard"
+import type { SessionStatusParam } from "@/lib/reports/format"
+import { cn } from "@/lib/utils"
+
+// Where each card leads. Totals open the unfiltered list; "Active Sessions" opens the
+// batch report filtered to in-progress sessions (the same status the count uses).
+const PLANTS_HREF: LinkProps["href"] = "/plant-management"
+const USERS_HREF: LinkProps["href"] = "/user-management"
+const SESSIONS_HREF: LinkProps["href"] = "/reports/batches"
+const ACTIVE_SESSIONS_HREF: LinkProps["href"] = {
+  pathname: "/reports/batches",
+  query: { status: "in_progress" satisfies SessionStatusParam },
+}
 
 export type DashboardSummary = {
   totalPlants: number
@@ -79,6 +92,7 @@ export function SectionCards({ summary }: SectionCardsProps) {
   const adminCards = [
     {
       title: "Total Plants",
+      href: PLANTS_HREF,
       value: resolvedSummary.totalPlants.toLocaleString(),
       helper: "Across all monitored regions",
       surfaceClass:
@@ -89,6 +103,7 @@ export function SectionCards({ summary }: SectionCardsProps) {
     },
     {
       title: "Total Employees",
+      href: USERS_HREF,
       value: resolvedSummary.totalEmployees.toLocaleString(),
       helper: "Ops, maintenance, and support",
       surfaceClass:
@@ -99,6 +114,7 @@ export function SectionCards({ summary }: SectionCardsProps) {
     },
     {
       title: "Total Sessions",
+      href: SESSIONS_HREF,
       value: resolvedSummary.totalSessions.toLocaleString(),
       helper: "Batch runs recorded this cycle",
       surfaceClass:
@@ -109,6 +125,7 @@ export function SectionCards({ summary }: SectionCardsProps) {
     },
     {
       title: "Active Sessions",
+      href: ACTIVE_SESSIONS_HREF,
       value: resolvedSummary.activeSessions.toLocaleString(),
       helper: "Currently running right now",
       surfaceClass:
@@ -122,6 +139,7 @@ export function SectionCards({ summary }: SectionCardsProps) {
   const plantOperatorCards = [
     {
       title: "Total Operators",
+      href: USERS_HREF,
       value: (data?.totalOperators ?? resolvedSummary.totalEmployees).toLocaleString(),
       helper: "Operators assigned to this plant",
       surfaceClass:
@@ -132,6 +150,7 @@ export function SectionCards({ summary }: SectionCardsProps) {
     },
     {
       title: "Total Sessions",
+      href: SESSIONS_HREF,
       value: resolvedSummary.totalSessions.toLocaleString(),
       helper: "Batch runs recorded this cycle",
       surfaceClass:
@@ -142,6 +161,7 @@ export function SectionCards({ summary }: SectionCardsProps) {
     },
     {
       title: "Active Sessions",
+      href: ACTIVE_SESSIONS_HREF,
       value: resolvedSummary.activeSessions.toLocaleString(),
       helper: "Currently running right now",
       surfaceClass:
@@ -162,26 +182,35 @@ export function SectionCards({ summary }: SectionCardsProps) {
         const Icon = card.icon
 
         return (
-          <Card
+          <Link
             key={card.title}
-            className={`@container/card relative overflow-hidden rounded-xl border shadow-lg ${card.surfaceClass}`}
+            href={card.href}
+            aria-label={`${card.title}: ${card.value}. View details`}
+            className="group/card-link rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
           >
-            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_25%_20%,rgba(255,255,255,0.18),transparent_35%)]" />
-            {/* <div className={`pointer-events-none absolute -bottom-14 -left-8 size-36 rounded-full ${card.bubbleClass}`} />
-            <div className={`pointer-events-none absolute -right-6 -top-8 size-24 rounded-full ${card.bubbleClass}`} /> */}
-            {/* <div className="pointer-events-none absolute inset-x-6 top-16 h-px bg-white/28" /> */}
+            <Card
+              className={cn(
+                "@container/card relative h-full overflow-hidden rounded-xl border shadow-lg transition-[box-shadow,filter] group-hover/card-link:shadow-xl group-hover/card-link:brightness-110",
+                card.surfaceClass
+              )}
+            >
+              <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_25%_20%,rgba(255,255,255,0.18),transparent_35%)]" />
+              {/* <div className={`pointer-events-none absolute -bottom-14 -left-8 size-36 rounded-full ${card.bubbleClass}`} />
+              <div className={`pointer-events-none absolute -right-6 -top-8 size-24 rounded-full ${card.bubbleClass}`} /> */}
+              {/* <div className="pointer-events-none absolute inset-x-6 top-16 h-px bg-white/28" /> */}
 
-            <CardHeader className="relative z-10 py-2">
-              <CardDescription className="text-white text-[15px] font-medium">{card.title}</CardDescription>
-              <CardTitle className="text-2xl font-medium tabular-nums text-white @[250px]/card:text-4xl">
-                {card.value}
-              </CardTitle>
-              <CardAction>
-                  <Icon className="h-6! w-6! dash-icons" />
-              </CardAction>
-              <p className="text-xs text-white/75">{card.helper}</p>
-            </CardHeader>
-          </Card>
+              <CardHeader className="relative z-10 py-2">
+                <CardDescription className="text-white text-[15px] font-medium">{card.title}</CardDescription>
+                <CardTitle className="text-2xl font-medium tabular-nums text-white @[250px]/card:text-4xl">
+                  {card.value}
+                </CardTitle>
+                <CardAction>
+                    <Icon className="h-6! w-6! dash-icons" />
+                </CardAction>
+                <p className="text-xs text-white/75">{card.helper}</p>
+              </CardHeader>
+            </Card>
+          </Link>
         )
       })}
     </div>

@@ -38,6 +38,12 @@ export function parseDay(day: string): Date {
   return new Date(y, (m || 1) - 1, d || 1)
 }
 
+/** A `YYYY-MM-DD` URL param, or undefined when missing or malformed. */
+export function parseDayParam(value: unknown): string | undefined {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined
+  return Number.isNaN(parseDay(value).getTime()) ? undefined : value
+}
+
 export function today(): string {
   return toDay(new Date())
 }
