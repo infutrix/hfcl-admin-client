@@ -14,7 +14,8 @@ import { useCableTypes } from "@/lib/hooks/use-cable-types"
 import { useCableProfiles } from "@/lib/hooks/use-cable-profiles"
 import { useCustomers } from "@/lib/hooks/use-customers"
 import { useSfgStages } from "@/lib/hooks/use-sfg-stages"
-import { FIBER_TYPE_GROUPS, isKnownFiberType } from "@/lib/data/fiber-types"
+import { useFiberTypes } from "@/lib/hooks/use-fiber-types"
+import type { FiberType } from "@/lib/routes/fiber-type.route"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { verifierName } from "@/components/pages/reports/verification"
@@ -81,6 +82,17 @@ function toChangedPayload(form: BatchFormState, initial: BatchFormState): Record
   if (form.fiber_type.trim() !== initial.fiber_type.trim()) payload.fiber_type = form.fiber_type
   if (form.status !== initial.status) payload.status = form.status
   return payload
+}
+
+/** Fiber types grouped by category, keeping the API's order (Single Mode, Multi Mode, ..., Other). */
+function groupFiberTypes(types: FiberType[]): { category: string; names: string[] }[] {
+  const groups: { category: string; names: string[] }[] = []
+  for (const type of types) {
+    const group = groups.find((g) => g.category === type.category)
+    if (group) group.names.push(type.name)
+    else groups.push({ category: type.category, names: [type.name] })
+  }
+  return groups
 }
 
 /** Keeps the batch's current value selectable even if it has since been deactivated or deleted. */
@@ -161,6 +173,7 @@ function BatchForm({ batchId, batch }: { batchId: string; batch: Batch }) {
   const { data: cableTypes = [] } = useCableTypes()
   const { data: cableProfiles = [] } = useCableProfiles()
   const { data: customers = [] } = useCustomers()
+  const { data: fiberTypes = [] } = useFiberTypes()
 
   const updateBatchMutation = useUpdateBatch({
     onSuccess: (_updated, variables) => router.push(`/batches/${variables.id}`),
@@ -169,9 +182,12 @@ function BatchForm({ batchId, batch }: { batchId: string; batch: Batch }) {
   const initialForm = useMemo(() => buildFormFromBatch(batch), [batch])
   const [formData, setFormData] = useState<BatchFormState>(initialForm)
   const [errors, setErrors] = useState<FormErrors>({})
-  const [fiberTypeIsOther, setFiberTypeIsOther] = useState(
-    () => !!batch.fiber_type && !isKnownFiberType(batch.fiber_type)
-  )
+  // "Other" is only for typing a new type; the batch's own type is always listed (under "Current" if
+  // it isn't in the shared list). A type typed here joins the shared list when the batch is saved.
+  const [fiberTypeIsOther, setFiberTypeIsOther] = useState(false)
+  const fiberTypeGroups = useMemo(() => groupFiberTypes(fiberTypes), [fiberTypes])
+  const currentFiberTypeMissing =
+    !!batch.fiber_type && !fiberTypes.some((t) => t.name === batch.fiber_type)
 
   const plantOptions = useMemo(
     () =>
@@ -399,12 +415,18 @@ function BatchForm({ batchId, batch }: { batchId: string; batch: Batch }) {
                   <SelectValue placeholder="Select a fiber type" />
                 </SelectTrigger>
                 <SelectContent>
-                  {FIBER_TYPE_GROUPS.map((group) => (
-                    <SelectGroup key={group.label}>
-                      <SelectLabel>{group.label}</SelectLabel>
-                      {group.types.map((type) => (
-                        <SelectItem key={type} value={type}>
-                          {type}
+                  {currentFiberTypeMissing && batch.fiber_type && (
+                    <SelectGroup>
+                      <SelectLabel>Current</SelectLabel>
+                      <SelectItem value={batch.fiber_type}>{batch.fiber_type}</SelectItem>
+                    </SelectGroup>
+                  )}
+                  {fiberTypeGroups.map((group) => (
+                    <SelectGroup key={group.category}>
+                      <SelectLabel>{group.category}</SelectLabel>
+                      {group.names.map((name) => (
+                        <SelectItem key={name} value={name}>
+                          {name}
                         </SelectItem>
                       ))}
                     </SelectGroup>
