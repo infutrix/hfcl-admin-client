@@ -236,12 +236,12 @@ const CustomerManagement = () => {
     {
       accessorKey: "company_name",
       header: "Company",
-      cell: ({ row }) => <span>{row.original.company_name}</span>,
+      cell: ({ row }) => <span>{row.original.company_name || "-"}</span>,
     },
     {
       accessorKey: "phone",
       header: "Phone",
-      cell: ({ row }) => <span className="font-mono text-xs">{row.original.phone}</span>,
+      cell: ({ row }) => <span className="font-mono text-xs">{row.original.phone || "-"}</span>,
     },
     {
       accessorKey: "email",
@@ -255,13 +255,13 @@ const CustomerManagement = () => {
           Email <ArrowUpDownIcon className="ml-1 size-3.5 text-muted-foreground" />
         </Button>
       ),
-      cell: ({ row }) => <span className="text-sm text-muted-foreground">{row.original.email}</span>,
+      cell: ({ row }) => <span className="text-sm text-muted-foreground">{row.original.email || "-"}</span>,
     },
     {
       accessorKey: "address",
       header: "Address",
       cell: ({ row }) => (
-        <span className="line-clamp-1 max-w-72 text-sm text-muted-foreground">{row.original.address}</span>
+        <span className="line-clamp-1 max-w-72 text-sm text-muted-foreground">{row.original.address || "-"}</span>
       ),
     },
     {

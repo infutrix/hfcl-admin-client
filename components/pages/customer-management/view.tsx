@@ -45,11 +45,11 @@ function StatusBadge({ status }: { status: Customer["status"] }) {
   )
 }
 
-function DetailItem({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
+function DetailItem({ label, value, mono }: { label: string; value: string | null; mono?: boolean }) {
   return (
     <div className="space-y-0.5">
       <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className={`text-sm font-medium ${mono ? "font-mono" : ""}`}>{value}</p>
+      <p className={`text-sm font-medium ${mono ? "font-mono" : ""}`}>{value || "-"}</p>
     </div>
   )
 }

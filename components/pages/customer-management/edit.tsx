@@ -9,6 +9,7 @@ import {
   createCustomerSchema,
   type CreateCustomerPayload,
   type Customer,
+  type CustomerFormValues,
 } from "@/lib/schema/customer.schema"
 import { getErrorMessage } from "@/lib/helper/apiClient"
 import {
@@ -22,7 +23,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
 
-type CustomerFormState = CreateCustomerPayload
+type CustomerFormState = CustomerFormValues
 
 const EMPTY_FORM: CustomerFormState = {
   name: "",
@@ -36,10 +37,10 @@ const EMPTY_FORM: CustomerFormState = {
 function buildFormFromCustomer(customer: Customer): CustomerFormState {
   return {
     name: customer.name,
-    phone: customer.phone,
-    email: customer.email,
-    company_name: customer.company_name,
-    address: customer.address,
+    phone: customer.phone ?? "",
+    email: customer.email ?? "",
+    company_name: customer.company_name ?? "",
+    address: customer.address ?? "",
     status: customer.status,
   }
 }
@@ -182,9 +183,7 @@ function CustomerForm({ customerId, customer }: { customerId?: string; customer:
             {errors.name && <p className="text-xs text-destructive">{errors.name}</p>}
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="company-name">
-              Company Name <span className="text-destructive">*</span>
-            </Label>
+            <Label htmlFor="company-name">Company Name</Label>
             <Input
               id="company-name"
               placeholder="e.g. Acme Corporation Ltd."
@@ -198,9 +197,7 @@ function CustomerForm({ customerId, customer }: { customerId?: string; customer:
 
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-1.5">
-            <Label htmlFor="phone">
-              Phone <span className="text-destructive">*</span>
-            </Label>
+            <Label htmlFor="phone">Phone</Label>
             <Input
               id="phone"
               placeholder="e.g. +91-9876543210"
@@ -211,9 +208,7 @@ function CustomerForm({ customerId, customer }: { customerId?: string; customer:
             {errors.phone && <p className="text-xs text-destructive">{errors.phone}</p>}
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="email">
-              Email <span className="text-destructive">*</span>
-            </Label>
+            <Label htmlFor="email">Email</Label>
             <Input
               id="email"
               type="email"
@@ -227,9 +222,7 @@ function CustomerForm({ customerId, customer }: { customerId?: string; customer:
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="address">
-            Address <span className="text-destructive">*</span>
-          </Label>
+          <Label htmlFor="address">Address</Label>
           <Input
             id="address"
             placeholder="e.g. 123 Main Street, Mumbai, MH 400001"
