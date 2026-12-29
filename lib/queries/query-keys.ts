@@ -53,6 +53,7 @@ export const sfgStageKeys = {
 export const fiberTypeKeys = {
   all: ["fiber-types"] as const,
   list: () => [...fiberTypeKeys.all, "list"] as const,
+  withUsage: () => [...fiberTypeKeys.all, "with-usage"] as const,
 }
 
 export const batchKeys = {

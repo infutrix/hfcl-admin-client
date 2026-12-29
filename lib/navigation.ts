@@ -11,6 +11,7 @@ import {
   PackageIcon,
   RadioTowerIcon,
   RulerIcon,
+  SplineIcon,
   UserCheckIcon,
   UsersIcon,
   type LucideIcon,
@@ -44,6 +45,7 @@ const administration: NavItem[] = [
 const cables: NavItem[] = [
   { title: "Cable Types", url: "/cable-types", icon: Boxes },
   { title: "Cable Profile", url: "/cable-profile", icon: Cable },
+  { title: "Fiber Types", url: "/fiber-types", icon: SplineIcon },
 ]
 
 const sessions: NavItem[] = [{ title: "Batches", url: "/batches", icon: PackageIcon }]
