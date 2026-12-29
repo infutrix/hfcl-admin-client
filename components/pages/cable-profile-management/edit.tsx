@@ -1,9 +1,9 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
-import { ArrowLeftIcon, ChevronRightIcon, MinusIcon, PlusIcon } from "lucide-react"
+import { ArrowLeftIcon, ChevronRightIcon, PlusIcon, Trash2Icon } from "lucide-react"
 import { z } from "zod"
 
 import {
@@ -14,6 +14,7 @@ import {
   type CableProfileCreatePayload,
   type CableProfileUpdatePayload,
   type CableProfileWavelengthConfig,
+  type CableProfileWavelengthConfigRecord,
 } from "@/lib/schema/cable-profile.schema"
 import { getErrorMessage } from "@/lib/helper/apiClient"
 import {
@@ -23,9 +24,9 @@ import {
   useUpdateCableProfile,
 } from "@/lib/hooks/use-cable-profiles"
 import { useCableTypes } from "@/lib/hooks/use-cable-types"
-import { useWavelengthConfigs } from "@/lib/hooks/use-wavelengths"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
@@ -48,8 +49,9 @@ import {
   type StructureInput,
 } from "./structure-editor"
 
+/** One editable wavelength row of the profile; `key` only keeps React rows stable. */
 type WavelengthConfigInput = {
-  wavelength_id: string
+  key: string
   wavelength: string
   gri: string
   minAttenuation: string
@@ -66,13 +68,20 @@ type CableProfileFormState = {
   status: boolean
 }
 
-const EMPTY_WAVELENGTH_CONFIG: WavelengthConfigInput = {
-  wavelength_id: "",
-  wavelength: "",
-  gri: "",
-  minAttenuation: "",
-  maxAttenuation: "",
-  unit: "dB/km",
+const DEFAULT_ATTENUATION_UNIT = "dB/km"
+
+let wavelengthRowCounter = 0
+
+function emptyWavelengthConfig(): WavelengthConfigInput {
+  wavelengthRowCounter += 1
+  return {
+    key: `wavelength-${wavelengthRowCounter}`,
+    wavelength: "",
+    gri: "",
+    minAttenuation: "",
+    maxAttenuation: "",
+    unit: DEFAULT_ATTENUATION_UNIT,
+  }
 }
 
 const EMPTY_FORM: CableProfileFormState = {
@@ -80,166 +89,32 @@ const EMPTY_FORM: CableProfileFormState = {
   profile_key_value: "",
   cable_type_id: "",
   structure: emptyStructure(),
-  wavelength_configs: [{ ...EMPTY_WAVELENGTH_CONFIG }],
+  wavelength_configs: [emptyWavelengthConfig()],
   status: true,
 }
 
-function toWavelengthConfigInput(config: CableProfileWavelengthConfig): WavelengthConfigInput {
-  const rawConfig = config as CableProfileWavelengthConfig & {
-    cable_wavelength_id?: number | string
-    cableWavelengthId?: number | string
-    wavelengthId?: number | string
-    minAttn?: number | string
-    maxAttn?: number | string
-    min_attenuation?: number | string
-    max_attenuation?: number | string
-    cable_wavelength?: {
-      id?: number | string
-      value?: number | string
-      unit?: string
-    } | null
-    cableWavelength?: {
-      id?: number | string
-      value?: number | string
-      unit?: string
-    } | null
-  }
-
-  const wavelengthId =
-    rawConfig.cable_wavelength_id ??
-    rawConfig.cableWavelengthId ??
-    rawConfig.wavelength_id ??
-    rawConfig.wavelengthId ??
-    rawConfig.cable_wavelength?.id ??
-    rawConfig.cableWavelength?.id ??
-    ""
-  const wavelengthValue =
-    rawConfig.wavelength ?? rawConfig.cable_wavelength?.value ?? rawConfig.cableWavelength?.value ?? ""
-  const minAttenuationValue =
-    rawConfig.minAttenuation ?? rawConfig.min_attenuation ?? rawConfig.minAttn ?? ""
-  const maxAttenuationValue =
-    rawConfig.maxAttenuation ?? rawConfig.max_attenuation ?? rawConfig.maxAttn ?? ""
-  const unitValue = rawConfig.unit || rawConfig.cable_wavelength?.unit || rawConfig.cableWavelength?.unit || "dB/km"
-
-  return {
-    wavelength_id: String(wavelengthId),
-    wavelength: String(wavelengthValue),
-    gri: String(rawConfig.gri ?? ""),
-    minAttenuation: String(minAttenuationValue),
-    maxAttenuation: String(maxAttenuationValue),
-    unit: unitValue,
-  }
+/** "0.300" -> "0.3"; empty for null/blank. */
+function formatDecimal(value: number | string | null | undefined): string {
+  if (value === null || value === undefined || String(value).trim() === "") return ""
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? String(parsed) : String(value)
 }
 
-function extractWavelengthConfigs(profile: CableProfile): CableProfileWavelengthConfig[] {
-  const rawProfile = profile as CableProfile & {
-    data?: Record<string, unknown>
-    wavelength_configs?: unknown
-    wavelengthConfigs?: unknown
-    configs?: unknown
-    wavelengthConfig?: unknown
-    wavelength_config?: unknown
-    cable_profile_wavelength_configs?: unknown
+/**
+ * Rows saved before wavelengths became per-profile may still be linked to the old global list
+ * and leave gri/limits empty; those values are shown here so saving keeps them on the profile.
+ */
+function toWavelengthConfigInput(config: CableProfileWavelengthConfigRecord): WavelengthConfigInput {
+  const legacy = config.cable_wavelength ?? null
+  const gri = formatDecimal(config.gri)
+  return {
+    ...emptyWavelengthConfig(),
+    wavelength: formatDecimal(config.wavelength || legacy?.value),
+    gri: gri && Number(gri) !== 0 ? gri : formatDecimal(legacy?.gri ?? config.gri),
+    minAttenuation: formatDecimal(config.min_attenuation ?? legacy?.min_attenuation),
+    maxAttenuation: formatDecimal(config.max_attenuation ?? legacy?.max_attenuation),
+    unit: config.unit || legacy?.unit || DEFAULT_ATTENUATION_UNIT,
   }
-
-  const candidates: unknown[] = [
-    rawProfile.wavelength_configs,
-    rawProfile.wavelengthConfigs,
-    rawProfile.configs,
-    rawProfile.wavelengthConfig,
-    rawProfile.wavelength_config,
-    rawProfile.cable_profile_wavelength_configs,
-    rawProfile.data?.wavelength_configs,
-    rawProfile.data?.wavelengthConfigs,
-    rawProfile.data?.configs,
-    rawProfile.data?.wavelengthConfig,
-    rawProfile.data?.wavelength_config,
-    rawProfile.data?.cable_profile_wavelength_configs,
-  ]
-
-  function looksLikeWavelengthConfig(value: unknown): boolean {
-    if (!value || typeof value !== "object") return false
-    const row = value as Record<string, unknown>
-
-    return (
-      "cable_wavelength_id" in row ||
-      "cableWavelengthId" in row ||
-      "wavelength_id" in row ||
-      "wavelengthId" in row ||
-      "min_attenuation" in row ||
-      "max_attenuation" in row ||
-      "minAttenuation" in row ||
-      "maxAttenuation" in row
-    )
-  }
-
-  for (const candidate of candidates) {
-    if (Array.isArray(candidate)) {
-      if (candidate.length === 0 || looksLikeWavelengthConfig(candidate[0])) {
-        return candidate as CableProfileWavelengthConfig[]
-      }
-    }
-
-    if (candidate && typeof candidate === "object") {
-      const values = Object.values(candidate)
-      if (values.length > 0 && values.every((value) => value && typeof value === "object")) {
-        return values as CableProfileWavelengthConfig[]
-      }
-    }
-  }
-
-  // Final fallback: discover first array-shaped relation that matches wavelength-config fields.
-  const containers: Array<Record<string, unknown>> = []
-  if (rawProfile && typeof rawProfile === "object") {
-    containers.push(rawProfile as unknown as Record<string, unknown>)
-  }
-  if (rawProfile.data && typeof rawProfile.data === "object") {
-    containers.push(rawProfile.data)
-  }
-
-  for (const container of containers) {
-    for (const value of Object.values(container)) {
-      if (!Array.isArray(value) || value.length === 0) continue
-      if (looksLikeWavelengthConfig(value[0])) {
-        return value as CableProfileWavelengthConfig[]
-      }
-    }
-  }
-
-  const visited = new Set<unknown>()
-
-  function findConfigsDeep(node: unknown): CableProfileWavelengthConfig[] | null {
-    if (!node || typeof node !== "object") return null
-    if (visited.has(node)) return null
-    visited.add(node)
-
-    if (Array.isArray(node)) {
-      if (node.length > 0 && looksLikeWavelengthConfig(node[0])) {
-        return node as CableProfileWavelengthConfig[]
-      }
-
-      for (const item of node) {
-        const nested = findConfigsDeep(item)
-        if (nested) return nested
-      }
-
-      return null
-    }
-
-    for (const value of Object.values(node as Record<string, unknown>)) {
-      const nested = findConfigsDeep(value)
-      if (nested) return nested
-    }
-
-    return null
-  }
-
-  const deepMatch = findConfigsDeep(rawProfile)
-  if (deepMatch) {
-    return deepMatch
-  }
-
-  return []
 }
 
 function toFormState(profile: CableProfile): CableProfileFormState {
@@ -254,9 +129,6 @@ function toFormState(profile: CableProfile): CableProfileFormState {
       cableType?: { id?: number | string; name?: string } | string
       cable_type_name?: string
       cableTypeName?: string
-      wavelength_configs?: CableProfileWavelengthConfig[]
-      wavelengthConfigs?: CableProfileWavelengthConfig[]
-      configs?: CableProfileWavelengthConfig[]
       colorProfile?: CableProfileColor
     }
     cable_type_id?: number | string
@@ -265,9 +137,6 @@ function toFormState(profile: CableProfile): CableProfileFormState {
     cableType?: { id?: number | string; name?: string } | string
     cable_type_name?: string
     cableTypeName?: string
-    wavelengthConfigs?: CableProfileWavelengthConfig[]
-    wavelength_configs?: CableProfileWavelengthConfig[]
-    configs?: CableProfileWavelengthConfig[]
   }
 
   const profileCableTypeId =
@@ -282,7 +151,7 @@ function toFormState(profile: CableProfile): CableProfileFormState {
     (typeof rawProfile.data?.cableType === "object" ? rawProfile.data?.cableType?.id : undefined) ??
     ""
 
-  const profileWavelengthConfigs = extractWavelengthConfigs(profile)
+  const profileWavelengthConfigs = profile.wavelength_configs ?? []
   const profileColorProfile = rawProfile.colorProfile ?? rawProfile.data?.colorProfile
 
   return {
@@ -292,7 +161,7 @@ function toFormState(profile: CableProfile): CableProfileFormState {
     structure: profileColorProfile ? structureFromColorProfile(profileColorProfile) : emptyStructure(),
     wavelength_configs: profileWavelengthConfigs.length
       ? profileWavelengthConfigs.map(toWavelengthConfigInput)
-      : [{ ...EMPTY_WAVELENGTH_CONFIG }],
+      : [emptyWavelengthConfig()],
     status: profile.status,
   }
 }
@@ -363,40 +232,79 @@ function parseNumber(value: string): number {
   return Number.isFinite(parsed) ? parsed : 0
 }
 
-function toStringValue(value: string | number | null | undefined): string {
-  if (value === null || value === undefined) return ""
-  return typeof value === "number" ? String(value) : value
+function toOptionalNumber(value: string): number | null {
+  const trimmed = value.trim()
+  return trimmed === "" ? null : Number(trimmed)
 }
 
 function mapWavelengthConfigs(wavelengthConfigs: WavelengthConfigInput[]): CableProfileWavelengthConfig[] {
   return wavelengthConfigs.map((config) => ({
-    wavelength_id: parseNumber(config.wavelength_id),
-    wavelength: parseNumber(config.wavelength),
-    gri: parseNumber(config.gri),
-    minAttenuation: parseNumber(config.minAttenuation),
-    maxAttenuation: parseNumber(config.maxAttenuation),
-    unit: config.unit.trim(),
+    wavelength: Number(config.wavelength.trim()),
+    gri: Number(config.gri.trim()),
+    minAttenuation: Number(config.minAttenuation.trim()),
+    maxAttenuation: Number(config.maxAttenuation.trim()),
+    unit: config.unit.trim() || DEFAULT_ATTENUATION_UNIT,
   }))
 }
 
 /** "Start from" value for a profile not based on a built-in template. */
 const CUSTOM_START = "__custom__"
 
+type WavelengthFieldName = Exclude<keyof WavelengthConfigInput, "key">
+
+const WAVELENGTH_FIELDS: Array<{
+  name: WavelengthFieldName
+  label: string
+  required?: boolean
+  type: "number" | "text"
+  step?: string
+  inputMode: "numeric" | "decimal" | "text"
+  placeholder: string
+}> = [
+  { name: "wavelength", label: "Wavelength (nm)", required: true, type: "number", step: "1", inputMode: "numeric", placeholder: "1310" },
+  { name: "gri", label: "IOR", required: true, type: "number", step: "0.0001", inputMode: "decimal", placeholder: "1.4670" },
+  { name: "minAttenuation", label: "Min Attn", required: true, type: "number", step: "0.001", inputMode: "decimal", placeholder: "0.300" },
+  { name: "maxAttenuation", label: "Max Attn", required: true, type: "number", step: "0.001", inputMode: "decimal", placeholder: "0.400" },
+  { name: "unit", label: "Unit", required: true, type: "text", inputMode: "text", placeholder: DEFAULT_ATTENUATION_UNIT },
+]
+
+function decimalInRange(value: string, max: number): boolean {
+  const parsed = Number(value)
+  return value !== "" && Number.isFinite(parsed) && parsed >= 0 && parsed <= max
+}
+
+const attenuationSchema = (label: string) =>
+  z
+    .string()
+    .trim()
+    .min(1, `${label} is required.`)
+    .refine((value) => decimalInRange(value, 99.999), `${label} must be a number from 0 to 99.999.`)
+
 const wavelengthConfigInputValidationSchema = z
   .object({
-    wavelength_id: z.string().trim().min(1, "Wavelength selection is required."),
-    wavelength: z.string().trim(),
-    gri: z.string().trim(),
-    minAttenuation: z.string().trim(),
-    maxAttenuation: z.string().trim(),
-    unit: z.string().trim(),
+    key: z.string(),
+    wavelength: z
+      .string()
+      .trim()
+      .min(1, "Wavelength is required.")
+      .refine((value) => /^\d+$/.test(value) && Number(value) > 0, "Enter the wavelength in whole nm, e.g. 1310."),
+    gri: z
+      .string()
+      .trim()
+      .min(1, "IOR is required.")
+      .refine((value) => decimalInRange(value, 99.9999), "IOR must be a number from 0 to 99.9999."),
+    minAttenuation: attenuationSchema("Min attenuation"),
+    maxAttenuation: attenuationSchema("Max attenuation"),
+    unit: z.string().trim().min(1, "Unit is required.").max(10, "Unit must be at most 10 characters."),
   })
   .superRefine((config, ctx) => {
-    if (!config.wavelength || !config.gri || !config.minAttenuation || !config.maxAttenuation || !config.unit) {
+    const min = toOptionalNumber(config.minAttenuation)
+    const max = toOptionalNumber(config.maxAttenuation)
+    if (min !== null && max !== null && Number.isFinite(min) && Number.isFinite(max) && min > max) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "Selected wavelength details are incomplete.",
-        path: ["wavelength_id"],
+        code: "custom",
+        message: "Max attenuation must not be below min attenuation.",
+        path: ["maxAttenuation"],
       })
     }
   })
@@ -405,7 +313,24 @@ const cableProfileFormValidationSchema = z.object({
   cable_profile_name: z.string().trim().min(1, "Profile name is required."),
   profile_key_value: z.string().trim().min(1, "Profile key is required."),
   cable_type_id: z.string().trim().min(1, "Cable type is required."),
-  wavelength_configs: z.array(wavelengthConfigInputValidationSchema).min(1, "At least one wavelength config is required."),
+  wavelength_configs: z
+    .array(wavelengthConfigInputValidationSchema)
+    .min(1, "Add at least one wavelength.")
+    .superRefine((configs, ctx) => {
+      const seen = new Set<string>()
+      configs.forEach((config, index) => {
+        const nm = config.wavelength.trim()
+        if (!nm) return
+        if (seen.has(nm)) {
+          ctx.addIssue({
+            code: "custom",
+            message: `${nm} nm is already listed.`,
+            path: [index, "wavelength"],
+          })
+        }
+        seen.add(nm)
+      })
+    }),
   status: z.boolean(),
 })
 
@@ -421,7 +346,6 @@ export function CableProfileFormPage({ profileId }: { profileId?: string }) {
   } = useCableProfile(isEditing ? profileId : undefined)
   const { data: profileColorsResponse } = useCableProfileColors()
   const { data: cableTypes = [] } = useCableTypes()
-  const { data: wavelengthConfigs = [] } = useWavelengthConfigs()
 
   const createMutation = useCreateCableProfile({
     onSuccess: () => router.push("/cable-profile-management"),
@@ -441,16 +365,7 @@ export function CableProfileFormPage({ profileId }: { profileId?: string }) {
 
   if (isEditing && profile && prefilledProfileId !== profileId) {
     setPrefilledProfileId(profileId)
-
-    const initialFormState = toFormState(profile)
-    const hasBlankWavelengthId = initialFormState.wavelength_configs.some((config) => !config.wavelength_id)
-    const fallbackRows = hasBlankWavelengthId
-      ? extractWavelengthConfigs(profile).map(toWavelengthConfigInput)
-      : []
-
-    setFormData(
-      fallbackRows.length ? { ...initialFormState, wavelength_configs: fallbackRows } : initialFormState
-    )
+    setFormData(toFormState(profile))
   }
 
   const profileColorTemplates = useMemo(
@@ -485,98 +400,6 @@ export function CableProfileFormPage({ profileId }: { profileId?: string }) {
     }
   }
 
-  const wavelengthOptions = useMemo(
-    () => {
-      const byWavelengthId = new Map<
-        string,
-        {
-          id: string
-          value: number
-          wavelengthUnit: string
-          gri: string
-          minAttenuation: string
-          maxAttenuation: string
-          attenuationUnit: string
-        }
-      >()
-
-      for (const config of wavelengthConfigs) {
-        const id = String(config.id)
-        if (byWavelengthId.has(id)) continue
-
-        byWavelengthId.set(id, {
-          id,
-          value: config.value,
-          wavelengthUnit: config.wavelength_unit,
-          gri: toStringValue(config.gri),
-          minAttenuation: toStringValue(config.min_attenuation),
-          maxAttenuation: toStringValue(config.max_attenuation),
-          attenuationUnit: config.unit,
-        })
-      }
-
-      if (isEditing && profile) {
-        const profileConfigs = extractWavelengthConfigs(profile)
-
-        for (const config of profileConfigs) {
-          const rawConfig = config as CableProfileWavelengthConfig & {
-            cable_wavelength_id?: number | string
-            cableWavelengthId?: number | string
-            wavelength_id?: number | string
-            wavelengthId?: number | string
-            wavelength?: number | string
-            cable_wavelength?: {
-              id?: number | string
-              value?: number | string
-              unit?: string
-            } | null
-            cableWavelength?: {
-              id?: number | string
-              value?: number | string
-              unit?: string
-            } | null
-            minAttenuation?: number | string
-            min_attenuation?: number | string
-            maxAttenuation?: number | string
-            max_attenuation?: number | string
-            unit?: string
-            gri?: number | string
-          }
-
-          const id = String(
-            rawConfig.cable_wavelength_id ??
-              rawConfig.cableWavelengthId ??
-              rawConfig.wavelength_id ??
-              rawConfig.wavelengthId ??
-              rawConfig.cable_wavelength?.id ??
-              rawConfig.cableWavelength?.id ??
-              ""
-          )
-
-          if (!id || byWavelengthId.has(id)) continue
-
-          const value = Number(
-            rawConfig.wavelength ?? rawConfig.cable_wavelength?.value ?? rawConfig.cableWavelength?.value ?? 0
-          )
-
-          byWavelengthId.set(id, {
-            id,
-            value: Number.isFinite(value) ? value : 0,
-            wavelengthUnit:
-              rawConfig.cable_wavelength?.unit ?? rawConfig.cableWavelength?.unit ?? "nm",
-            gri: toStringValue(rawConfig.gri ?? ""),
-            minAttenuation: toStringValue(rawConfig.minAttenuation ?? rawConfig.min_attenuation ?? ""),
-            maxAttenuation: toStringValue(rawConfig.maxAttenuation ?? rawConfig.max_attenuation ?? ""),
-            attenuationUnit: rawConfig.unit ?? "dB/km",
-          })
-        }
-      }
-
-      return Array.from(byWavelengthId.values())
-    },
-    [wavelengthConfigs, isEditing, profile]
-  )
-
   const availableProfileTemplates = useMemo(() => {
     if (!formData.cable_type_id) return [] as CableProfileColor[]
 
@@ -586,22 +409,6 @@ export function CableProfileFormPage({ profileId }: { profileId?: string }) {
     const selectedTypeKey = normalizeTypeName(selectedCableType.name)
     return profileColorTemplates.filter((template) => normalizeTypeName(template.cable_type) === selectedTypeKey)
   }, [formData.cable_type_id, cableTypeOptions, profileColorTemplates])
-
-  const defaultCreateWavelengthConfig = useMemo(() => {
-    const firstOption = wavelengthOptions[0]
-    if (!firstOption) {
-      return { ...EMPTY_WAVELENGTH_CONFIG }
-    }
-
-    return {
-      wavelength_id: firstOption.id,
-      wavelength: String(firstOption.value),
-      gri: firstOption.gri,
-      minAttenuation: firstOption.minAttenuation,
-      maxAttenuation: firstOption.maxAttenuation,
-      unit: firstOption.attenuationUnit,
-    }
-  }, [wavelengthOptions])
 
   const selectedCableTypeName = cableTypeOptions.find((cableType) => cableType.id === formData.cable_type_id)?.name ?? ""
   const templateAutoSelectKey = `${formData.cable_type_id}::${profileColorsResponse ? "loaded" : "loading"}`
@@ -631,80 +438,45 @@ export function CableProfileFormPage({ profileId }: { profileId?: string }) {
         cable_profile_name: "",
         profile_key_value: "",
         structure: emptyStructure(layoutForCableTypeName(selectedCableTypeName)),
-        wavelength_configs: [{ ...defaultCreateWavelengthConfig }],
       }))
       return
     }
 
+    // Templates only define the structure; wavelengths typed so far are kept.
     setFormData((prev) => ({
       ...prev,
       cable_profile_name: template.profile_display_name,
       profile_key_value: template.profile_key_value,
       structure: structureFromColorProfile(template),
-      wavelength_configs: [{ ...defaultCreateWavelengthConfig }],
     }))
   }
 
-  const profileFallbackWavelengthConfigs = useMemo(() => {
-    if (!isEditing || !profile) return [] as WavelengthConfigInput[]
-    return extractWavelengthConfigs(profile).map(toWavelengthConfigInput)
-  }, [isEditing, profile])
-
-  const effectiveWavelengthConfigs = useMemo(
-    () =>
-      formData.wavelength_configs.map((config, index) => {
-        if (config.wavelength_id) return config
-        const fallback = profileFallbackWavelengthConfigs[index]
-        return fallback ?? config
-      }),
-    [formData.wavelength_configs, profileFallbackWavelengthConfigs]
-  )
-
-  useEffect(() => {
-    if (process.env.NODE_ENV === "production") return
-    if (!isEditing || !profile) return
-
-    // Debug helper for runtime payload/prefill mismatches.
-    console.log("[CableProfile/Edit] Prefill debug", {
-      profile,
-      extractedWavelengthConfigs: extractWavelengthConfigs(profile),
-      formWavelengthConfigs: formData.wavelength_configs,
-      wavelengthOptions,
-    })
-  }, [isEditing, profile, formData.wavelength_configs, wavelengthOptions])
-
-  function updateWavelengthConfig(index: number, next: Partial<WavelengthConfigInput>) {
+  function updateWavelengthConfig(key: string, next: Partial<Omit<WavelengthConfigInput, "key">>) {
     setFormData((prev) => ({
       ...prev,
-      wavelength_configs: prev.wavelength_configs.map((config, i) => (i === index ? { ...config, ...next } : config)),
+      wavelength_configs: prev.wavelength_configs.map((config) =>
+        config.key === key ? { ...config, ...next } : config
+      ),
     }))
-  }
-
-  function handleWavelengthSelect(index: number, wavelengthId: string) {
-    const selected = wavelengthOptions.find((wavelength) => wavelength.id === wavelengthId)
-    updateWavelengthConfig(index, {
-      wavelength_id: wavelengthId,
-      wavelength: selected ? String(selected.value) : "",
-      gri: selected?.gri ?? "",
-      minAttenuation: selected?.minAttenuation ?? "",
-      maxAttenuation: selected?.maxAttenuation ?? "",
-      unit: selected?.attenuationUnit ?? "dB/km",
-    })
   }
 
   function addWavelengthConfig() {
     setFormData((prev) => ({
       ...prev,
-      wavelength_configs: [...prev.wavelength_configs, { ...EMPTY_WAVELENGTH_CONFIG }],
+      wavelength_configs: [...prev.wavelength_configs, emptyWavelengthConfig()],
     }))
   }
 
-  function removeWavelengthConfig(index: number) {
-    if (formData.wavelength_configs.length <= 1) return
-    setFormData((prev) => ({
-      ...prev,
-      wavelength_configs: prev.wavelength_configs.filter((_, i) => i !== index),
-    }))
+  function removeWavelengthConfig(key: string) {
+    // Row-indexed errors would point at the wrong rows once one is removed.
+    setFieldErrors((prev) =>
+      Object.fromEntries(Object.entries(prev).filter(([path]) => !path.startsWith("wavelength_configs")))
+    )
+    setFormData((prev) =>
+      prev.wavelength_configs.length <= 1
+        ? prev
+        : { ...prev, wavelength_configs: prev.wavelength_configs.filter((config) => config.key !== key) }
+    )
   }
 
   function handleSubmit(e: React.FormEvent) {
@@ -714,7 +486,6 @@ export function CableProfileFormPage({ profileId }: { profileId?: string }) {
     const normalizedFormData: CableProfileFormState = {
       ...formData,
       profile_key_value: formData.profile_key_value.trim() || suggestProfileKey(formData.structure),
-      wavelength_configs: effectiveWavelengthConfigs,
     }
 
     const validationResult = cableProfileFormValidationSchema.safeParse(normalizedFormData)
@@ -937,92 +708,67 @@ export function CableProfileFormPage({ profileId }: { profileId?: string }) {
           />
         </div>
 
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Wavelength Configs</h2>
-            <Button type="button" size="sm" variant="outline" onClick={addWavelengthConfig}>
-              <PlusIcon />
-              Add Config
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-4">
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Wavelengths</h2>
+            <Button type="button" size="sm" variant="outline" onClick={addWavelengthConfig} disabled={isSaving}>
+              <PlusIcon data-icon="inline-start" />
+              Add Wavelength
             </Button>
           </div>
           <Separator />
-          {formData.wavelength_configs.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No wavelength config added yet.</p>
-          ) : (
-            <div className="space-y-4">
-              {effectiveWavelengthConfigs.map((config, index) => (
-                <div key={`wavelength-config-${index}`} className="rounded-xl border border-border/60 p-4 space-y-3">
-                  {getFieldError(`wavelength_configs.${index}.wavelength_id`) && (
-                    <p className="text-xs text-destructive">{getFieldError(`wavelength_configs.${index}.wavelength_id`)}</p>
-                  )}
-                  <div className="grid grid-cols-1 gap-4">
-                    <div className="space-y-1.5">
-                      <Label>
-                        Wavelength <span className="text-destructive">*</span>
-                      </Label>
-                      <Select
-                        value={config.wavelength_id}
-                        onValueChange={(value) => handleWavelengthSelect(index, value)}
-                        disabled={wavelengthOptions.length === 0 || isSaving}
-                      >
-                        <SelectTrigger className="w-full">
-                          <SelectValue placeholder="Select wavelength" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {wavelengthOptions.map((wavelength) => (
-                            <SelectItem key={wavelength.id} value={wavelength.id}>
-                              {wavelength.value} {wavelength.wavelengthUnit}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-3 gap-4">
-                    <div className="space-y-1.5">
-                      <Label>IOR</Label>
-                      <Input
-                        type="number"
-                        step="0.0001"
-                        value={config.gri}
-                        readOnly
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label>Min Attn</Label>
-                      <Input
-                        type="number"
-                        step="0.0001"
-                        value={config.minAttenuation}
-                        readOnly
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label>Max Attn</Label>
-                      <Input
-                        type="number"
-                        step="0.0001"
-                        value={config.maxAttenuation}
-                        readOnly
-                      />
-                    </div>
-                  </div>
-                  <div className="flex justify-end">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => removeWavelengthConfig(index)}
-                      disabled={!isEditing || formData.wavelength_configs.length <= 1}
-                    >
-                      <MinusIcon />
-                      Remove
-                    </Button>
-                  </div>
+          <FieldDescription>
+            Wavelengths tested for this profile and their limits. Leave min or max attenuation empty for no limit.
+          </FieldDescription>
+          {getFieldError("wavelength_configs") && <FieldError>{getFieldError("wavelength_configs")}</FieldError>}
+          <div className="flex flex-col gap-4">
+            {formData.wavelength_configs.map((config, index) => (
+              <div key={config.key} className="flex flex-col gap-3">
+                {index > 0 && <Separator />}
+                <div className="flex items-center justify-between gap-4">
+                  <span className="text-sm font-medium">Wavelength {index + 1}</span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => removeWavelengthConfig(config.key)}
+                    disabled={isSaving || formData.wavelength_configs.length <= 1}
+                    aria-label={`Remove wavelength ${index + 1}`}
+                  >
+                    <Trash2Icon data-icon="inline-start" />
+                    Remove
+                  </Button>
                 </div>
-              ))}
-            </div>
-          )}
+                <FieldGroup className="grid grid-cols-2 gap-4 md:grid-cols-5">
+                  {WAVELENGTH_FIELDS.map((field) => {
+                    const error = getFieldError(`wavelength_configs.${index}.${field.name}`)
+                    const inputId = `${config.key}-${field.name}`
+                    return (
+                      <Field key={field.name} data-invalid={error ? true : undefined}>
+                        <FieldLabel htmlFor={inputId}>
+                          {field.label}
+                          {field.required && <span className="text-destructive">*</span>}
+                        </FieldLabel>
+                        <Input
+                          id={inputId}
+                          type={field.type}
+                          step={field.step}
+                          min={field.type === "number" ? 0 : undefined}
+                          inputMode={field.inputMode}
+                          placeholder={field.placeholder}
+                          value={config[field.name]}
+                          onChange={(e) => updateWavelengthConfig(config.key, { [field.name]: e.target.value })}
+                          aria-invalid={error ? true : undefined}
+                          disabled={isSaving}
+                        />
+                        {error && <FieldError>{error}</FieldError>}
+                      </Field>
+                    )
+                  })}
+                </FieldGroup>
+              </div>
+            ))}
+          </div>
         </div>
 
         <div className="space-y-1.5">

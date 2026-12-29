@@ -26,6 +26,14 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { LoadingState } from "@/components/ui/loading-state"
 import { Separator } from "@/components/ui/separator"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+
+/** "0.300" -> "0.3"; empty for null/blank. */
+function formatDecimal(value: number | string | null | undefined): string {
+  if (value === null || value === undefined || String(value).trim() === "") return ""
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? String(parsed) : String(value)
+}
 
 function formatDate(iso?: string): string {
   if (!iso) return "-"
@@ -359,23 +367,37 @@ export function CableProfileViewPage({ profileId }: { profileId: string }) {
       </div>
 
       <div className="rounded-2xl border border-border/60 bg-card p-5 space-y-4">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Wavelength Configs</h2>
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Wavelengths</h2>
         <Separator />
         {!currentProfile.wavelength_configs?.length ? (
-          <p className="text-sm text-muted-foreground">No wavelength configs attached.</p>
+          <p className="text-sm text-muted-foreground">No wavelengths set for this profile.</p>
         ) : (
-          <div className="space-y-3">
-            {currentProfile.wavelength_configs.map((config, index) => (
-              <div key={`${config.wavelength_id}-${index}`} className="grid grid-cols-6 gap-4 text-sm">
-                <span>Wavelength ID: {config.wavelength_id}</span>
-                <span>Wavelength: {config.wavelength}</span>
-                <span>IOR: {config.gri}</span>
-                <span>Min: {config.minAttenuation}</span>
-                <span>Max: {config.maxAttenuation}</span>
-                <span>{config.unit}</span>
-              </div>
-            ))}
-          </div>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Wavelength (nm)</TableHead>
+                <TableHead>IOR</TableHead>
+                <TableHead>Min Attn</TableHead>
+                <TableHead>Max Attn</TableHead>
+                <TableHead>Unit</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {currentProfile.wavelength_configs.map((config) => {
+                // Legacy rows may still be linked to the old global wavelength for empty values.
+                const legacy = config.cable_wavelength ?? null
+                return (
+                  <TableRow key={config.id}>
+                    <TableCell className="font-medium">{config.wavelength || legacy?.value || "-"}</TableCell>
+                    <TableCell>{formatDecimal(config.gri) || formatDecimal(legacy?.gri)}</TableCell>
+                    <TableCell>{formatDecimal(config.min_attenuation ?? legacy?.min_attenuation) || "No limit"}</TableCell>
+                    <TableCell>{formatDecimal(config.max_attenuation ?? legacy?.max_attenuation) || "No limit"}</TableCell>
+                    <TableCell>{config.unit || legacy?.unit}</TableCell>
+                  </TableRow>
+                )
+              })}
+            </TableBody>
+          </Table>
         )}
       </div>
     </div>

@@ -21,7 +21,6 @@ import {
   UsersIcon,
   Cable,
   Boxes,
-  Waves,
   ActivityIcon,
   ChartColumnIcon,
   Grid3x3Icon,
@@ -82,11 +81,6 @@ const cableAdmin = [
     title: "Cable Types",
     url: "/cable-types",
     icon: <Boxes />,
-  },
-  {
-    title: "Wavelength",
-    url: "/wavelenght-management",
-    icon: <Waves />,
   },
   {
     title: "Cable Profile",

@@ -19,13 +19,36 @@ export const cableProfileAttributeSchema = z.object({
 	attribute_marking_value: z.string().nullable().optional(),
 })
 
+/** One wavelength row sent with a profile create/update; the profile owns these values. */
 export const cableProfileWavelengthConfigSchema = z.object({
-	wavelength_id: z.number().int().min(1, "Wavelength is required"),
-	wavelength: z.number(),
-	gri: z.number(),
-	minAttenuation: z.number(),
-	maxAttenuation: z.number(),
+	wavelength: z.number().int().positive("Wavelength must be a positive whole number"),
+	gri: z.number().min(0).max(99.9999),
+	minAttenuation: z.number().min(0).max(99.999),
+	maxAttenuation: z.number().min(0).max(99.999),
 	unit: z.string().min(1, "Unit is required"),
+})
+
+const decimalSchema = z.union([z.number(), z.string()])
+
+/** A wavelength row as the API returns it (decimals may come back as strings). */
+export const cableProfileWavelengthConfigRecordSchema = z.object({
+	id: z.number(),
+	wavelength: z.number(),
+	gri: decimalSchema,
+	min_attenuation: decimalSchema.nullable(),
+	max_attenuation: decimalSchema.nullable(),
+	unit: z.string(),
+	/** Only on rows saved before wavelengths became per-profile. */
+	cable_wavelength: z
+		.object({
+			value: z.number(),
+			gri: decimalSchema,
+			min_attenuation: decimalSchema.nullable(),
+			max_attenuation: decimalSchema.nullable(),
+			unit: z.string(),
+		})
+		.nullable()
+		.optional(),
 })
 
 export const CABLE_LAYOUT_VALUES = ["IBR", "FLAT_RIBBON", "MULTI_TUBE"] as const
@@ -97,7 +120,7 @@ export const cableProfileSchema = z.object({
 	profile_key_value: z.string().optional(),
 	cable_type: cableTypeRefSchema.optional(),
 	attributes: z.array(cableProfileAttributeSchema),
-	wavelength_configs: z.array(cableProfileWavelengthConfigSchema).optional(),
+	wavelength_configs: z.array(cableProfileWavelengthConfigRecordSchema).optional(),
 	status: z.boolean(),
 	deleted: z.boolean(),
 	created_at: z.string().optional(),
@@ -147,6 +170,7 @@ export const cableProfileColorsResponseSchema = z.object({
 
 export type CableProfileAttribute = z.infer<typeof cableProfileAttributeSchema>
 export type CableProfileWavelengthConfig = z.infer<typeof cableProfileWavelengthConfigSchema>
+export type CableProfileWavelengthConfigRecord = z.infer<typeof cableProfileWavelengthConfigRecordSchema>
 export type CableProfileCreatePayload = z.infer<typeof cableProfileCreateSchema>
 export type CableProfileUpdatePayload = z.infer<typeof cableProfileUpdateSchema>
 export type CableProfile = z.infer<typeof cableProfileSchema>
